@@ -1,4 +1,3 @@
-import React from "react";
 export default function Navbar(){ //In react we use HTML under a function. Export default makes this function available to other files.
     return( //return all the below structure on the page.
         <header className="nav-container"> {/*className are used so I can edit and css them up */ }
@@ -13,7 +12,7 @@ export default function Navbar(){ //In react we use HTML under a function. Expor
                 <a href="#home" className="nav-link active">Home</a>
                 <a href="#review" className="nav-link">Reviews</a>   {/* <a> tag is an anchor element helps connect another page on our web page*/}
                 <a href="#upload" className="nav-link">Upload</a>
-                <a href="#History" className="nav-link">Pre Uploads</a>
+                <a href="#history" className="nav-link">Pre Uploads</a>
             </nav>
 
             <div className="nav-credits">
