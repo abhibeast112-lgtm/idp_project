@@ -1,4 +1,5 @@
 import Navbar from './Navbar';
+import { Link } from 'react-router-dom'
 
 export default function LandingPage() {
     const demoAds = [
@@ -33,6 +34,11 @@ export default function LandingPage() {
 
     return (
         <div className="landing-container">
+            <nav>
+                <Link to="/">Home</Link>
+                <Link to="/review">Reviews</Link>
+                <Link to="/upload">Upload</Link>
+            </nav>
             <Navbar />  {/*Inserting the navbar on the top */}
             <main className="Landing-page-main-content">
                 <section className="Hero-section"> {/* Hero section represents the main attraction of a page*/ }
