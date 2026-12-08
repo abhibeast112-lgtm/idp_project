@@ -1,0 +1,52 @@
+.bubble-btn {
+  position: relative;
+  overflow: visible;
+  z-index: 0;
+}
+
+.bubble-container {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+  z-index: -1;
+}
+
+.golden-bubble {
+  position: absolute;
+  border-radius: 50%;
+  will-change: transform, opacity;
+  background: radial-gradient(
+    circle at 35% 35%,
+    #fffbeb 0%,
+    #fde68a 38%,
+    #f59e0b 72%,
+    transparent 76%
+  );
+  animation-name: float-bubble;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: forwards;
+}
+
+@keyframes float-bubble {
+  0% {
+    transform: translate(-50%, -50%) translate(0, 0) scale(0.35);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.95;
+  }
+  75% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) scale(1.05);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .golden-bubble {
+    display: none;
+  }
+}

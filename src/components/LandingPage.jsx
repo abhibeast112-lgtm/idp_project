@@ -1,7 +1,7 @@
-import Navbar from './Navbar';
-import { Link } from 'react-router-dom'
+import './LandingPage.css';
 
 export default function LandingPage() {
+//Adding some demo ads taken from literally anywhere 
     const demoAds = [
         {
             id: 1,
@@ -9,8 +9,8 @@ export default function LandingPage() {
             author: "Designer_99",
             tag: "Minimalist",
             image: "https://picsum.photos/seed/ad1/600/400",
-            eye: "3/3",
-            clarity: "3/3"
+            eye: "x/10",
+            clarity: "y/10"
         },
         {
             id: 2,
@@ -18,8 +18,8 @@ export default function LandingPage() {
             author: "GrowthHacker",
             tag: "SaaS",
             image: "https://picsum.photos/seed/ad2/600/400",
-            eye: "2/3",
-            clarity: "3/3"
+            eye: "/10",
+            clarity: "3/10"
         },
         {
             id: 3,
@@ -27,30 +27,18 @@ export default function LandingPage() {
             author: "FitCreative",
             tag: "Fitness",
             image: "https://picsum.photos/seed/ad3/600/400",
-            eye: "3/3",
-            clarity: "2/3"
+            eye: "9/10",
+            clarity: "6/10"
         }
     ];
 
     return (
         <div className="landing-container">
-            <nav>
-                <Link to="/">Home</Link>
-                <Link to="/review">Reviews</Link>
-                <Link to="/upload">Upload</Link>
-            </nav>
-            <Navbar />  {/*Inserting the navbar on the top */}
             <main className="Landing-page-main-content">
-                <section className="Hero-section"> {/* Hero section represents the main attraction of a page*/ }
+                <section className="Hero-section"> {/* Hero section represents the main attraction of a page */}
                     <h1>AdVit</h1>
                     <p>Discover, review, and rate creative advertisements.</p>
-                    <div className="adv-category">
-                        <button type="button" className="filter-chip active">Home</button>
-                        <button type="button" className="filter-chip">Review</button>
-                        <button type="button" className="filter-chip">History</button>
-                        <button type="button" className="filter-chip">Upload</button>
-                        <button type="button" className="filter-chip">Settings</button>
-                    </div>
+                    
                 </section>
 
                 <section className="showcase-section">
@@ -71,8 +59,10 @@ export default function LandingPage() {
                                     <h2>{ad.title}</h2>
                                     <p>By {ad.author}</p>
                                 </div>
-                                <span className="metric-eye">Eye: {ad.eye}</span>
-                                <span className="metric-clarity">Clarity: {ad.clarity}</span>
+                                <div className="card-metrics">
+                                    <span className="metric-eye">Eye: {ad.eye}</span>
+                                    <span className="metric-clarity">Clarity: {ad.clarity}</span>
+                                </div>
                             </article>
                         ))}
                     </div>
