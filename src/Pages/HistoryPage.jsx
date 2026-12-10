@@ -51,7 +51,7 @@ export default function HistoryPage() {
       <div className="history-header">
         <div>
           <h1>Upload History</h1>
-          <p>Track all your uploaded advertisements, ratings, and feedback from reviewers.</p>
+          <p>Here goes your adv</p>
         </div>
         <div className="history-actions">
           <BubbleButton type="button" className="page-btn primary" onClick={() => navigate('/upload')}>
@@ -92,9 +92,9 @@ export default function HistoryPage() {
       ) : ads.length === 0 ? (
         <div className="history-empty">
           <h2>No advertisements uploaded yet</h2>
-          <p>Upload your first creative from your device and it will appear here along with every rating and review it receives.</p>
+          
           <BubbleButton type="button" className="page-btn primary" onClick={() => navigate('/upload')}>
-            Upload Your First Ad
+            Upload Your Ad here
           </BubbleButton>
         </div>
       ) : (
