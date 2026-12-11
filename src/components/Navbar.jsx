@@ -1,5 +1,6 @@
 import { Link, NavLink } from 'react-router-dom';
 import { BubbleButton } from '../BubbleButton';
+import appLogo from '../assets/logo.jpeg';
 import './Navbar.css';
 
 export default function Navbar() { //In react we use HTML under a function. Export default makes this function available to other files.
@@ -7,8 +8,8 @@ export default function Navbar() { //In react we use HTML under a function. Expo
         <header className="nav-container"> {/*className are used so I can edit and css them up */}
             <Link to="/" className="nav-logo">
                 <img
-                    src="https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Logo_2013_Google.png/320px-Logo_2013_Google.png"
-                    alt="logo"
+                    src={appLogo}
+                    alt="AdVit logo"
                     className="nav-logo-img"
                 />
                 <span className="nav-logo-name">AdVit</span>
