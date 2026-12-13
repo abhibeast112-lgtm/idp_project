@@ -9,10 +9,10 @@ export default function Navbar() { //In react we use HTML under a function. Expo
             <Link to="/" className="nav-logo">
                 <img
                     src={appLogo}
-                    alt="AdVit logo"
+                    alt="MIRAGE logo"
                     className="nav-logo-img"
                 />
-                <span className="nav-logo-name">AdVit</span>
+                <span className="nav-logo-name">MIRAGE</span>
             </Link>
             <nav className="nav-links">
                 <BubbleButton as={NavLink} to="/" end className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>

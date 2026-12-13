@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { Routes, Route } from 'react-router-dom'
 import Navbar from './components/Navbar'
 import LandingPage from './components/LandingPage'
+import IntroAnimation from './components/IntroAnimation'
 import ReviewPage from './Pages/ReviewPage'
 import UploadPage from './Pages/UploadPage'
 import HistoryPage from './Pages/HistoryPage'
@@ -9,8 +11,11 @@ import { AdsProvider } from './context/AdsContext'
 import './App.css'
 
 function App() {
+  const [showIntro, setShowIntro] = useState(true)
+
   return (
     <AdsProvider>
+      {showIntro && <IntroAnimation onComplete={() => setShowIntro(false)} />}
       <div className="App">
         <Navbar />
         <Routes>
