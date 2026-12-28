@@ -30,6 +30,18 @@ class Settings(BaseSettings):
     task_size: int = 5
     recent_tasks_excluded: int = 3
 
+    gold_rate: float = 0.2  # share of tasks that include a broken check ad
+
+    categories: list[str] = [
+        "E-Commerce", "Food & Drink", "Fashion", "Tech", "SaaS", "Fitness", "Education", "Other",
+    ]
+    demographics: list[str] = [
+        "13-17", "18-24", "25-34", "35-49", "50+",
+        "students", "professionals", "parents", "gamers", "fitness", "tech", "fashion", "food",
+    ]
+    max_image_bytes: int = 5 * 1024 * 1024
+    max_image_side: int = 1600
+
     gemini_api_key: str | None = None
     critique_model: str | None = None
 

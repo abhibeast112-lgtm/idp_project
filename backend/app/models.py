@@ -7,11 +7,13 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     LargeBinary,
     String,
     Text,
     UniqueConstraint,
     event,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -73,6 +75,16 @@ class AdImage(Base):
 
 class Task(Base):
     __tablename__ = "tasks"
+    # At most one unfinished task per reviewer, even if two requests arrive at once.
+    __table_args__ = (
+        Index(
+            "uq_tasks_one_open_per_reviewer",
+            "reviewer_id",
+            unique=True,
+            sqlite_where=text("submitted_at IS NULL"),
+            postgresql_where=text("submitted_at IS NULL"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     reviewer_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)

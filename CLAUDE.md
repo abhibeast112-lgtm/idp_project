@@ -14,6 +14,11 @@ Spec: `idp_context.md`. Current state and agreed changes to the spec: `STATUS.md
 - Images only. No audience-fit model. Team-made seed ads.
 - Synthetic data is flagged `is_synthetic` and never reported as real.
 
+- Categories are product types only: E-Commerce, Food & Drink, Fashion, Tech, SaaS, Fitness, Education, Other.
+- Reviewers see image, copy text and audience; never title or owner.
+- Uploads go live after an automatic check; only flagged ones wait for a teammate.
+- Demographic tags: age bands (13-17, 18-24, 25-34, 35-49, 50+) plus interest groups.
+
 ## Commands
 Frontend (repo root): `npm run dev`, `npm run lint`, `npm run build`
 
