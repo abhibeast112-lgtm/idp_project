@@ -8,6 +8,7 @@ class RegisterIn(BaseModel):
     email: EmailStr
     handle: str = Field(min_length=3, max_length=30, pattern=r"^[A-Za-z0-9_]+$")
     password: str = Field(min_length=8, max_length=72)
+    invite_code: str = Field("", max_length=100)
 
     @field_validator("password")
     @classmethod
@@ -71,6 +72,7 @@ class MetaOut(BaseModel):
     min_reason_length: int
     min_task_seconds: int
     max_image_bytes: int
+    invite_required: bool
 
 
 class TaskAdOut(BaseModel):
@@ -88,11 +90,11 @@ class TaskOut(BaseModel):
 
 
 class Tags(BaseModel):
-    eyecatching: int | None = Field(None, ge=1, le=3)
-    memorability: int | None = Field(None, ge=1, le=3)
-    offensibility: int | None = Field(None, ge=-2, le=2)
-    brand_inclusion: int | None = Field(None, ge=0, le=3)
-    perceived_demographic: list[str] = Field(default_factory=list, max_length=20)
+    eyecatching: int = Field(ge=1, le=3)
+    memorability: int = Field(ge=1, le=3)
+    offensibility: int = Field(ge=-2, le=2)
+    brand_inclusion: int = Field(ge=0, le=3)
+    perceived_demographic: list[str] = Field(min_length=1, max_length=20)
 
 
 Reason = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
@@ -103,8 +105,8 @@ class SubmitIn(BaseModel):
     worst_ad_id: int
     best_reason: Reason
     worst_reason: Reason
-    best_tags: Tags = Field(default_factory=Tags)
-    worst_tags: Tags = Field(default_factory=Tags)
+    best_tags: Tags
+    worst_tags: Tags
 
 
 class SubmitOut(BaseModel):

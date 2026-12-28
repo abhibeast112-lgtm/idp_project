@@ -1,3 +1,5 @@
+import secrets
+
 from fastapi import APIRouter, Depends
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -16,6 +18,9 @@ router = APIRouter()
 
 @router.post("/auth/register", response_model=AuthOut, status_code=201)
 def register(body: RegisterIn, session: Session = Depends(get_session)):
+    invite = get_settings().invite_code
+    if invite and not secrets.compare_digest(body.invite_code.strip().encode(), invite.encode()):
+        raise ApiError(403, "BAD_INVITE_CODE", "That invite code is not right.")
     email = body.email.lower()
     taken = ApiError(409, "ALREADY_REGISTERED", "That email or handle is already in use.")
     same = or_(User.email == email, func.lower(User.handle) == body.handle.lower())

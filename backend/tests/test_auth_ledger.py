@@ -1,6 +1,7 @@
 import pytest
 
 from app import ledger
+from app.config import get_settings
 from app.errors import ApiError
 from app.models import User
 
@@ -85,3 +86,9 @@ def test_consistency_check_finds_drift(session):
     session.get(User, user.id).token_balance = 99
     session.commit()
     assert ledger.find_mismatches(session) == [(user.id, 99, 10)]
+
+
+def test_invite_code(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "invite_code", "join-advit")
+    assert register(client).json()["code"] == "BAD_INVITE_CODE"
+    assert register(client, invite_code="join-advit").status_code == 201

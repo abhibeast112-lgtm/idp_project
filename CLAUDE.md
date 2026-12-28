@@ -18,6 +18,8 @@ Spec: `idp_context.md`. Current state and agreed changes to the spec: `STATUS.md
 - Reviewers see image, copy text and audience; never title or owner.
 - Uploads go live after an automatic check; only flagged ones wait for a teammate.
 - Demographic tags: age bands (13-17, 18-24, 25-34, 35-49, 50+) plus interest groups.
+- All review tags are required. Sign-up needs an invite code (`INVITE_CODE`).
+- Navbar: text logo, token count, log out.
 
 ## Commands
 Frontend (repo root): `npm run dev`, `npm run lint`, `npm run build`

@@ -70,16 +70,10 @@
   color: var(--text-h);
 }
 
-.nav-logo-img {
-  height: 26px;
-  width: auto;
-  object-fit: contain;
-}
-
 .nav-logo-name {
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.4px;
+  font-family: 'Anton', var(--sans);
+  font-size: 24px;
+  letter-spacing: 1px;
 }
 
 .nav-links {
@@ -141,6 +135,17 @@
 .credits-text {
   font-weight: 500;
   color: var(--text);
+}
+
+.nav-auth-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
 }
 
 .credits-value {

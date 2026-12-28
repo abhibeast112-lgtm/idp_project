@@ -48,13 +48,18 @@ def age_task(session, task_id, seconds=60):
     session.commit()
 
 
+TAGS = {"eyecatching": 3, "memorability": 2, "offensibility": 0, "brand_inclusion": 1,
+        "perceived_demographic": ["18-24"]}
+
+
 def answer(items, **changes):
     return {
         "best_ad_id": items[0]["ad_id"],
         "worst_ad_id": items[1]["ad_id"],
         "best_reason": "clear headline and offer",
         "worst_reason": "text is unreadable here",
-        "best_tags": {"eyecatching": 3, "perceived_demographic": ["18-24"]},
+        "best_tags": TAGS,
+        "worst_tags": TAGS,
         **changes,
     }
 
@@ -119,7 +124,8 @@ def test_fixable_mistakes_leave_task_open(client, session):
     url = f"/api/tasks/{task['task_id']}/submit"
     age_task(session, task["task_id"])
     first = task["items"][0]["ad_id"]
-    for bad in ({"worst_ad_id": first}, {"best_ad_id": 9999}, {"best_reason": "   short   "}):
+    for bad in ({"worst_ad_id": first}, {"best_ad_id": 9999}, {"best_reason": "   short   "},
+                {"worst_tags": {**TAGS, "perceived_demographic": []}}, {"best_tags": {"eyecatching": 1}}):
         assert client.post(url, headers=headers, json=answer(task["items"], **bad)).status_code == 422
     assert client.post(url, headers=headers, json=answer(task["items"])).json()["valid"]
 

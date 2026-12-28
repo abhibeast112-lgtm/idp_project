@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     environment: str = "development"
     database_url: str = "sqlite:///./advit.db"
     jwt_secret: str = DEV_SECRET
+    invite_code: str | None = None  # if set, needed to sign up
     jwt_expire_minutes: int = 60 * 24 * 7
     cors_origins: list[str] = ["http://localhost:5173"]
 
@@ -42,6 +43,10 @@ class Settings(BaseSettings):
     max_image_bytes: int = 5 * 1024 * 1024
     max_image_side: int = 1600
 
+    @property
+    def invite_required(self) -> bool:
+        return bool(self.invite_code)
+
     gemini_api_key: str | None = None
     critique_model: str | None = None
 
@@ -49,6 +54,8 @@ class Settings(BaseSettings):
     def check_secret(self):
         if self.environment == "production" and self.jwt_secret == DEV_SECRET:
             raise ValueError("JWT_SECRET must be set in production")
+        if self.environment == "production" and not self.invite_code:
+            raise ValueError("INVITE_CODE must be set in production")
         return self
 
     @property

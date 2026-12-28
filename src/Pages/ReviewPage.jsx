@@ -1,280 +1,246 @@
-import { useState, useMemo } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
 import { BubbleButton } from '../BubbleButton';
-import { useAds } from '../context/useAds';
-import { computeAdMetrics } from '../utils/adsStorage';
+import { api } from '../api';
+import { useAuth } from '../context/useAuth';
 import './ReviewPage.css';
 
-export default function ReviewPage() {
-  const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const { ads, isLoading, addReview } = useAds();
+const SCALES = [
+  { key: 'eyecatching', label: 'Eye-catching', options: [[1, 'Low'], [2, 'Medium'], [3, 'High']] },
+  { key: 'memorability', label: 'Memorable', options: [[1, 'Low'], [2, 'Medium'], [3, 'High']] },
+  {
+    key: 'offensibility',
+    label: 'Offensiveness',
+    options: [[-2, 'Very tasteful'], [-1, 'Tasteful'], [0, 'Neutral'], [1, 'Slightly'], [2, 'Very']],
+  },
+  { key: 'brand_inclusion', label: 'Brand presence', options: [[0, 'None'], [1, 'Weak'], [2, 'Clear'], [3, 'Strong']] },
+];
 
-  const requestedAdId = searchParams.get('adId');
+const PICKS = [
+  { pick: 'best', title: 'Why is your best ad the best?' },
+  { pick: 'worst', title: 'Why is your worst ad the worst?' },
+];
 
-  const selectedIndex = useMemo(() => {
-    if (!ads.length) return -1;
-    if (requestedAdId) {
-      const idx = ads.findIndex((ad) => ad.id === requestedAdId);
-      if (idx !== -1) return idx;
-    }
-    return 0;
-  }, [ads, requestedAdId]);
+const emptyAnswer = { adId: null, reason: '', tags: { perceived_demographic: [] } };
 
-  const currentAd = selectedIndex >= 0 ? ads[selectedIndex] : null;
-
-  const [reviewerName, setReviewerName] = useState('');
-  const [overall, setOverall] = useState(4);
-  const [hoverStar, setHoverStar] = useState(0);
-  const [eye, setEye] = useState(8);
-  const [clarity, setClarity] = useState(8);
-  const [comment, setComment] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [feedbackBanner, setFeedbackBanner] = useState(null);
-  const [error, setError] = useState('');
-
-  const selectAdByIndex = (nextIndex) => {
-    if (!ads.length) return;
-    const wrapped = (nextIndex + ads.length) % ads.length;
-    setSearchParams({ adId: ads[wrapped].id });
-    setFeedbackBanner(null);
-    setError('');
+function TagFields({ pick, tags, demographics, onChange }) {
+  const toggle = (value) => {
+    const current = tags.perceived_demographic;
+    const next = current.includes(value) ? current.filter((v) => v !== value) : [...current, value];
+    onChange({ ...tags, perceived_demographic: next });
   };
 
-  const handleSubmit = async (event) => {
+  return (
+    <>
+      {SCALES.map((scale) => (
+        <fieldset key={scale.key} className="tag-group">
+          <legend>{scale.label}</legend>
+          {scale.options.map(([value, label]) => (
+            <label key={value} className={`tag-pill${tags[scale.key] === value ? ' active' : ''}`}>
+              <input type="radio" name={`${pick}-${scale.key}`} checked={tags[scale.key] === value}
+                onChange={() => onChange({ ...tags, [scale.key]: value })} />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+      ))}
+      <fieldset className="tag-group">
+        <legend>Who is it aimed at? (one or more)</legend>
+        {demographics.map((value) => (
+          <label key={value} className={`tag-pill${tags.perceived_demographic.includes(value) ? ' active' : ''}`}>
+            <input type="checkbox" checked={tags.perceived_demographic.includes(value)} onChange={() => toggle(value)} />
+            {value}
+          </label>
+        ))}
+      </fieldset>
+    </>
+  );
+}
+
+function TaskForm({ task, meta, onSubmitted }) {
+  const [answers, setAnswers] = useState({ best: emptyAnswer, worst: emptyAnswer });
+  const [enlarged, setEnlarged] = useState(null);
+  const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const update = (pick, changes) =>
+    setAnswers((current) => ({ ...current, [pick]: { ...current[pick], ...changes } }));
+
+  // Choosing an ad as best clears it from worst, and the other way round.
+  const choose = (pick, adId) => {
+    const other = pick === 'best' ? 'worst' : 'best';
+    setAnswers((current) => ({
+      ...current,
+      [pick]: { ...current[pick], adId },
+      [other]: current[other].adId === adId ? { ...current[other], adId: null } : current[other],
+    }));
+  };
+
+  const isComplete = ({ adId, reason, tags }) =>
+    adId !== null &&
+    reason.trim().length >= meta.min_reason_length &&
+    SCALES.every((scale) => tags[scale.key] !== undefined) &&
+    tags.perceived_demographic.length > 0;
+  const ready = isComplete(answers.best) && isComplete(answers.worst);
+
+  const submit = async (event) => {
     event.preventDefault();
-    if (!currentAd) return;
-
     setError('');
+    setIsSubmitting(true);
     try {
-      setIsSubmitting(true);
-      const saved = await addReview(currentAd.id, {
-        reviewerName,
-        overall,
-        eye,
-        clarity,
-        comment,
+      const result = await api(`/tasks/${task.task_id}/submit`, {
+        method: 'POST',
+        json: {
+          best_ad_id: answers.best.adId,
+          worst_ad_id: answers.worst.adId,
+          best_reason: answers.best.reason,
+          worst_reason: answers.worst.reason,
+          best_tags: answers.best.tags,
+          worst_tags: answers.worst.tags,
+        },
       });
-
-      setFeedbackBanner({
-        adTitle: currentAd.title,
-        reviewerName: saved.reviewerName,
-        overall: saved.overall,
-        eye: saved.eye,
-        clarity: saved.clarity,
-      });
-      setReviewerName('');
-      setOverall(4);
-      setEye(8);
-      setClarity(8);
-      setComment('');
-    } catch {
-      setError('Could not submit your review. Please try again.');
-    } finally {
+      onSubmitted(result);
+    } catch (err) {
+      setError(err.message);
       setIsSubmitting(false);
     }
   };
 
-  const metrics = currentAd ? computeAdMetrics(currentAd.reviews) : null;
-  const activeStars = hoverStar || overall;
+  return (
+    <form onSubmit={submit}>
+      <ol className="review-grid">
+        {task.items.map((item, index) => (
+          <li key={item.ad_id}
+            className={`review-card${answers.best.adId === item.ad_id ? ' is-best' : ''}${answers.worst.adId === item.ad_id ? ' is-worst' : ''}`}>
+            <button type="button" className="review-image-btn" onClick={() => setEnlarged(item)}
+              aria-label={`Enlarge ad ${index + 1}`}>
+              <img src={item.image_url} alt={`Ad ${index + 1}`} />
+            </button>
+            <div className="review-card-body">
+              <strong>Ad {index + 1}</strong>
+              {item.copy_text && <p>{item.copy_text}</p>}
+              {item.declared_audience && <p className="review-audience">For: {item.declared_audience}</p>}
+            </div>
+            <div className="review-pick-row">
+              {['best', 'worst'].map((pick) => (
+                <button key={pick} type="button" className={`pick-btn ${pick}`}
+                  aria-pressed={answers[pick].adId === item.ad_id} onClick={() => choose(pick, item.ad_id)}>
+                  {pick === 'best' ? 'Best' : 'Worst'}
+                </button>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ol>
+
+      <div className="review-answers">
+        {PICKS.map(({ pick, title }) => {
+          const number = task.items.findIndex((item) => item.ad_id === answers[pick].adId) + 1;
+          return (
+            <section key={pick} className="review-answer-card">
+              <h2>{title}</h2>
+              <p className="review-picked">{number ? `Ad ${number} selected` : `Pick your ${pick} ad above`}</p>
+              <textarea rows={3} maxLength={500} aria-label={title} value={answers[pick].reason}
+                placeholder={`At least ${meta.min_reason_length} characters`}
+                onChange={(e) => update(pick, { reason: e.target.value })} />
+              <TagFields pick={pick} tags={answers[pick].tags} demographics={meta.demographics}
+                onChange={(tags) => update(pick, { tags })} />
+            </section>
+          );
+        })}
+      </div>
+
+      {error && <p className="review-error" role="alert">{error}</p>}
+      {!ready && <p className="review-hint">Pick a best and a worst ad, then give each a reason and fill every tag.</p>}
+      <BubbleButton type="submit" className="page-btn primary" disabled={!ready || isSubmitting}>
+        {isSubmitting ? 'Submitting...' : 'Submit Review'}
+      </BubbleButton>
+
+      {enlarged && (
+        <button type="button" className="review-lightbox" onClick={() => setEnlarged(null)} aria-label="Close">
+          <img src={enlarged.image_url} alt="Enlarged ad" />
+        </button>
+      )}
+    </form>
+  );
+}
+
+const INVALID_MESSAGES = {
+  TOO_FAST: 'That was too quick to count, so no token was earned. Take a little longer on the next set.',
+  OWN_AD: 'The set contained your own ad, so it did not count.',
+  DUPLICATE_SET: 'You have already reviewed this set, so it did not count.',
+};
+
+export default function ReviewPage() {
+  const { setBalance } = useAuth();
+  const [meta, setMeta] = useState(null);
+  const [task, setTask] = useState(null);
+  const [error, setError] = useState(null);
+  const [result, setResult] = useState(null);
+
+  const load = useCallback(
+    () =>
+      Promise.all([api('/meta'), api('/tasks/next')])
+        .then(([nextMeta, nextTask]) => {
+          setMeta(nextMeta);
+          setTask(nextTask);
+        })
+        .catch(setError),
+    []
+  );
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const nextSet = () => {
+    setTask(null);
+    setError(null);
+    setResult(null);
+    load();
+  };
+
+  const handleSubmitted = (submitted) => {
+    setBalance(submitted.token_balance);
+    setResult(submitted);
+    window.scrollTo({ top: 0 });
+  };
+
+  let content;
+  if (result) {
+    content = (
+      <div className="review-empty" role="status">
+        <h2>{result.valid ? 'Review submitted' : 'Review not counted'}</h2>
+        <p>
+          {!result.valid
+            ? INVALID_MESSAGES[result.invalid_reason]
+            : result.tokens_earned
+              ? `You earned ${result.tokens_earned} token. Balance: ${result.token_balance}.`
+              : "You have reached today's earning limit. Your review still counts."}
+        </p>
+        <BubbleButton type="button" className="page-btn primary" onClick={nextSet}>Next set</BubbleButton>
+      </div>
+    );
+  } else if (error) {
+    content = (
+      <div className="review-empty">
+        <h2>{error.code === 'NOT_ENOUGH_ADS' ? 'Nothing to review right now' : 'Could not load ads'}</h2>
+        <p>{error.message}</p>
+        <BubbleButton type="button" className="page-btn" onClick={nextSet}>Try again</BubbleButton>
+      </div>
+    );
+  } else if (!task) {
+    content = <div className="review-empty"><p>Loading ads...</p></div>;
+  } else {
+    content = <TaskForm key={task.task_id} task={task} meta={meta} onSubmitted={handleSubmitted} />;
+  }
 
   return (
     <main className="review-page">
       <div className="review-header">
         <h1>Review Advertisements</h1>
-        <p>Rate uploaded advertisements on overall impact, eye-catch, and clarity. Reviews appear immediately in Upload History.</p>
+        <p>Compare these five ads. Pick the best one and the worst one to earn a token.</p>
       </div>
-
-      {isLoading ? (
-        <div className="review-empty">
-          <p>Loading advertisements...</p>
-        </div>
-      ) : !currentAd ? (
-        <div className="review-empty">
-          <h2>No advertisements to review yet</h2>
-          <p>Upload an advertisement first, then come back here to rate it and see the scores update in History.</p>
-          <div className="review-actions">
-            <BubbleButton type="button" className="page-btn primary" onClick={() => navigate('/upload')}>
-              Upload an Ad
-            </BubbleButton>
-            <BubbleButton type="button" className="page-btn" onClick={() => navigate('/')}>
-              Back to Home
-            </BubbleButton>
-          </div>
-        </div>
-      ) : (
-        <>
-          {ads.length > 1 && (
-            <div className="review-queue-bar">
-              <button
-                type="button"
-                className="queue-nav-btn"
-                onClick={() => selectAdByIndex(selectedIndex - 1)}
-              >
-                &larr; Previous Ad
-              </button>
-              <span className="queue-counter">
-                Ad {selectedIndex + 1} of {ads.length}
-              </span>
-              <button
-                type="button"
-                className="queue-nav-btn"
-                onClick={() => selectAdByIndex(selectedIndex + 1)}
-              >
-                Next Ad &rarr;
-              </button>
-            </div>
-          )}
-
-          {feedbackBanner && (
-            <div className="review-success-banner" role="status">
-              <div className="review-success-text">
-                <strong>
-                  Review submitted for &ldquo;{feedbackBanner.adTitle}&rdquo;!
-                </strong>
-                <span>
-                  {feedbackBanner.reviewerName} gave {feedbackBanner.overall}/5 ★ &middot; Eye {feedbackBanner.eye}/10 &middot; Clarity {feedbackBanner.clarity}/10
-                </span>
-              </div>
-              <button
-                type="button"
-                className="inline-history-btn"
-                onClick={() => navigate('/history')}
-              >
-                View in History
-              </button>
-            </div>
-          )}
-
-          <section className="review-workspace">
-            <article className="review-ad-card">
-              <div className="review-media-wrapper">
-                {currentAd.mediaType === 'video' ? (
-                  <video src={currentAd.mediaUrl} controls className="review-media" />
-                ) : (
-                  <img src={currentAd.mediaUrl} alt={currentAd.title} className="review-media" />
-                )}
-                <span className="review-tag">{currentAd.tag}</span>
-              </div>
-              <div className="review-ad-body">
-                <h2>{currentAd.title}</h2>
-                {currentAd.description && (
-                  <p className="review-ad-desc">{currentAd.description}</p>
-                )}
-                <div className="review-ad-stats">
-                  <span className="stat-chip">
-                    {metrics.count === 0
-                      ? 'No reviews yet'
-                      : `${metrics.count} ${metrics.count === 1 ? 'review' : 'reviews'}`}
-                  </span>
-                  {metrics.count > 0 && (
-                    <>
-                      <span className="stat-chip highlight">★ {metrics.avgOverall}/5</span>
-                      <span className="stat-chip">Eye: {metrics.avgEye}/10</span>
-                      <span className="stat-chip">Clarity: {metrics.avgClarity}/10</span>
-                    </>
-                  )}
-                </div>
-              </div>
-            </article>
-
-            <form className="review-form-card" onSubmit={handleSubmit}>
-              <h2>Leave a Review</h2>
-
-              <div className="review-field">
-                <label htmlFor="reviewer-name">Your Name (optional)</label>
-                <input
-                  id="reviewer-name"
-                  type="text"
-                  placeholder="e.g., Jordan, CreativeDirector, or leave blank"
-                  value={reviewerName}
-                  onChange={(e) => setReviewerName(e.target.value)}
-                  maxLength={50}
-                />
-              </div>
-
-              <div className="review-field">
-                <span className="field-label">Overall Rating</span>
-                <div className="star-rating-row" role="radiogroup" aria-label="Overall rating out of 5 stars">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <button
-                      key={star}
-                      type="button"
-                      className={`star-btn${star <= activeStars ? ' filled' : ''}`}
-                      onClick={() => setOverall(star)}
-                      onMouseEnter={() => setHoverStar(star)}
-                      onMouseLeave={() => setHoverStar(0)}
-                      aria-label={`Rate ${star} out of 5 stars`}
-                      aria-checked={overall === star}
-                      role="radio"
-                    >
-                      ★
-                    </button>
-                  ))}
-                  <span className="star-score-label">{overall} / 5</span>
-                </div>
-              </div>
-
-              <div className="review-field">
-                <div className="slider-label-row">
-                  <label htmlFor="eye-score">Eye-Catch Score</label>
-                  <span className="slider-value">{eye} / 10</span>
-                </div>
-                <input
-                  id="eye-score"
-                  type="range"
-                  min={1}
-                  max={10}
-                  value={eye}
-                  onChange={(e) => setEye(Number(e.target.value))}
-                />
-              </div>
-
-              <div className="review-field">
-                <div className="slider-label-row">
-                  <label htmlFor="clarity-score">Message Clarity</label>
-                  <span className="slider-value">{clarity} / 10</span>
-                </div>
-                <input
-                  id="clarity-score"
-                  type="range"
-                  min={1}
-                  max={10}
-                  value={clarity}
-                  onChange={(e) => setClarity(Number(e.target.value))}
-                />
-              </div>
-
-              <div className="review-field">
-                <label htmlFor="review-comment">Feedback / Comments</label>
-                <textarea
-                  id="review-comment"
-                  rows={3}
-                  placeholder="Share what caught your eye or what could make this ad stronger..."
-                  value={comment}
-                  onChange={(e) => setComment(e.target.value)}
-                  maxLength={400}
-                />
-              </div>
-
-              {error && (
-                <p className="review-error" role="alert">
-                  {error}
-                </p>
-              )}
-
-              <div className="review-submit-row">
-                <BubbleButton type="submit" className="page-btn primary" disabled={isSubmitting}>
-                  {isSubmitting ? 'Submitting...' : 'Submit Review'}
-                </BubbleButton>
-                <BubbleButton type="button" className="page-btn" onClick={() => navigate('/history')}>
-                  View History
-                </BubbleButton>
-              </div>
-            </form>
-          </section>
-        </>
-      )}
+      {content}
     </main>
   );
 }
