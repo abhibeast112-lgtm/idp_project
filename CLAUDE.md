@@ -1,4 +1,6 @@
-# AdVit
+# MIRAGE
+
+The app is called MIRAGE (31 December 2026). The spec and file names such as `advit.db` still say AdVit.
 
 Spec: `idp_context.md`. Current state and agreed changes to the spec: `STATUS.md`. Deadline: 4 January 2027.
 
@@ -36,7 +38,7 @@ Spec: `idp_context.md`. Current state and agreed changes to the spec: `STATUS.md
 - Daily: a 2-ad, then 3-ad, then 5-ad round. Only the 2-ad round asks for a written line per pick; no rubric tags. Each round earns 1 token (3 for the daily), at most 10 earned a day. Streak counts days. Resets at midnight India time.
 - The app stays closed until the daily is done, unless there are not enough ads. Extra rounds are unlimited.
 - Home page photos are stock pictures, not ads. Demo ads are drawn mock ads for made-up brands.
-- Next, not built yet: a feed like Instagram plus LinkedIn. New posts enter review sets first and reach the feed after 10 comparisons. Posts show handle, up and down votes, comments up to 300 characters with no nesting; a simple profile page with posts and stats; fake accounts marked Demo. No following yet. Votes never change the ranking score.
+- Built (31 December 2026): a feed like Instagram plus LinkedIn. New posts enter review sets first and reach the feed after 10 comparisons. Posts show handle, up and down votes, comments up to 300 characters with no nesting, each costing 2 tokens with a warning first and no refund; a simple profile page with posts and stats; fake accounts marked Demo. No following yet. Votes never change the ranking score.
 
 ## Commands
 Frontend (repo root): `npm run dev`, `npm run lint`, `npm run build`

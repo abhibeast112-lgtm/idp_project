@@ -79,6 +79,8 @@ class Ad(Base):
     # Deliberately broken ad used to check reviewers.
     is_gold_bad: Mapped[bool] = mapped_column(default=False)
     is_synthetic: Mapped[bool] = mapped_column(default=False)
+    # When it reached the feed. Empty while it is still only in review sets.
+    feed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     created_at: Mapped[datetime] = created_column()
 
 
@@ -222,4 +224,27 @@ class Flag(Base):
     reporter_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     reason: Mapped[str] = mapped_column(String(500))
     status: Mapped[str] = mapped_column(String(10), default="open")
+    created_at: Mapped[datetime] = created_column()
+
+
+class Vote(Base):
+    """A feed vote. Never used by the ranking."""
+
+    __tablename__ = "votes"
+    __table_args__ = (CheckConstraint("value IN (-1, 1)", name="value"),)
+
+    ad_id: Mapped[int] = mapped_column(ForeignKey("ads.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    value: Mapped[int]
+
+
+class Comment(Base):
+    __tablename__ = "comments"
+    # The ledger refers to comments by id, so a deleted comment's id must never be handed out again.
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ad_id: Mapped[int] = mapped_column(ForeignKey("ads.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    body: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = created_column()

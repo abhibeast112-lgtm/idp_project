@@ -1,6 +1,7 @@
 """Demo data for local development. Everything created here is flagged is_synthetic.
 
     python -m scripts.seed              add the demo users, ads and reviews
+    python -m scripts.seed --feed       add fake accounts with posts, votes and comments
     python -m scripts.seed --redraw     replace the old plain demo pictures with mock ads
 """
 
@@ -16,7 +17,7 @@ from sqlalchemy import select
 from app import images, ledger, ranking
 from app.config import get_settings
 from app.db import SessionLocal
-from app.models import Ad, AdAnnotation, AdImage, Task, TaskItem, User, now
+from app.models import Ad, AdAnnotation, AdImage, Comment, Task, TaskItem, User, Vote, now
 from app.security import hash_password
 
 DEMO_PASSWORD = "demo-password"  # local only; the script refuses to run in production
@@ -43,10 +44,35 @@ BRANDS = [
 ]
 VARIANTS = 2  # two layouts per brand
 
+# Separate brands for the feed, so nobody has judged these in a review round.
+FEED_BRANDS = [
+    ("Tech", "Pixelburrow", "Your photos, sorted tonight.", "Tidy up", "#1a1033", "#ffb4a2"),
+    ("Fashion", "Saltline", "Linen for long afternoons.", "Shop linen", "#fdf6ec", "#1f7a8c"),
+    ("Food & Drink", "Mango Theory", "Summer in a bottle.", "Find a store", "#ffb703", "#3a0ca3"),
+    ("Fitness", "Ridgeback", "Climb something this week.", "Book a wall", "#22333b", "#eae0d5"),
+    ("Education", "Chalkwise", "Maths without the panic.", "Try a class", "#e0fbfc", "#3d5a80"),
+    ("SaaS", "Docklight", "One inbox for every client.", "Start free", "#13005a", "#03c988"),
+    ("E-Commerce", "Tinshelf", "Gifts that are not socks.", "Browse gifts", "#fbe4d8", "#854f6c"),
+    ("Other", "Lantern Walks", "See your city after dark.", "Join a walk", "#0d1b2a", "#ffd166"),
+    ("Tech", "Orbit Desk", "Two screens, one cable.", "See the dock", "#eef4ed", "#13315c"),
+    ("Food & Drink", "Crumb & Co", "Sourdough, delivered Friday.", "Subscribe", "#f2e8cf", "#6a040f"),
+    ("Fashion", "Northpocket", "A bag that fits your day.", "Pick a colour", "#2f3e46", "#cad2c5"),
+    ("Education", "Sketchyard", "Draw every day for a month.", "Get started", "#fff0f3", "#590d22"),
+]
+FEED_ACCOUNTS = ["priya_designs", "arjun_ads", "meera_mktg", "kabir_copy", "sana_studio", "rohan_growth"]
+COMMENTS = [
+    "The headline reads well at a glance.",
+    "I would make the button bigger.",
+    "Love the colour pairing here.",
+    "Not sure who this is for yet.",
+    "Clean layout, the message is clear.",
+    "Feels a bit empty on the right side.",
+]
 
-def picture(number: int, broken: bool = False) -> bytes:
+
+def picture(number: int, broken: bool = False, brands=BRANDS) -> bytes:
     """A simple mock ad. The number picks the brand and the layout."""
-    _, brand, headline, button, background, accent = BRANDS[number % len(BRANDS)]
+    _, brand, headline, button, background, accent = brands[number % len(brands)]
     rng = random.Random(number)
     image = Image.new("RGB", (800, 600), background)
     draw = ImageDraw.Draw(image)
@@ -62,7 +88,7 @@ def picture(number: int, broken: bool = False) -> bytes:
         else:
             lines[-1] = trial
 
-    centred = (number // len(BRANDS)) % 2 == 1
+    centred = (number % 3 == 2) if brands is FEED_BRANDS else (number // len(brands)) % 2 == 1
     x = 400 if centred else 60
     anchor = "ma" if centred else "la"
     if centred:
@@ -178,7 +204,33 @@ def seed(session, rng: random.Random) -> bool:
                     )
                 )
     session.commit()
+    add_feed(session, rng)
     return True
+
+
+def add_feed(session, rng: random.Random) -> int:
+    """Fake accounts posting mock ads straight onto the feed. All flagged is_synthetic."""
+    if session.scalar(select(User.id).where(User.handle == FEED_ACCOUNTS[0])):
+        return 0
+    people = [new_user(session, handle, hash_password(secrets.token_urlsafe(24))) for handle in FEED_ACCOUNTS]
+    for number, (category, brand, headline, *_) in enumerate(FEED_BRANDS):
+        data, content_type = images.process(picture(number, brands=FEED_BRANDS))
+        owner = people[number % len(people)]
+        posted = now() - timedelta(hours=5 * number + 1)
+        ad = Ad(
+            owner_id=owner.id, title=brand, category=category, copy_text=headline, status="live",
+            image_key=secrets.token_urlsafe(24), is_synthetic=True, feed_at=posted, created_at=posted)
+        session.add(ad)
+        session.flush()
+        session.add(AdImage(ad_id=ad.id, content_type=content_type, data=data))
+        others = [person for person in people if person.id != owner.id]
+        for voter in rng.sample(others, rng.randint(1, len(others))):
+            session.add(Vote(ad_id=ad.id, user_id=voter.id, value=1 if rng.random() < 0.8 else -1))
+        for author in rng.sample(others, rng.randint(0, 3)):
+            session.add(Comment(
+                ad_id=ad.id, user_id=author.id, body=rng.choice(COMMENTS), created_at=posted + timedelta(minutes=30)))
+    session.commit()
+    return len(FEED_BRANDS)
 
 
 def redraw(session) -> int:
@@ -204,7 +256,9 @@ def main():
     if get_settings().environment == "production":
         raise SystemExit("Refusing to add demo data to a production database.")
     with SessionLocal() as session:
-        if "--redraw" in sys.argv[1:]:
+        if "--feed" in sys.argv[1:]:
+            print(f"Added {add_feed(session, random.Random(7))} demo posts.")
+        elif "--redraw" in sys.argv[1:]:
             print(f"Redrew {redraw(session)} demo ads.")
         elif seed(session, random.Random(42)):
             ranking.run(session)

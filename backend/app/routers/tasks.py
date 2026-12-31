@@ -5,7 +5,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import daily, ledger, ranking, reliability, task_sets
+from app import daily, feed, ledger, ranking, reliability, task_sets
 from app.config import get_settings
 from app.db import get_session
 from app.errors import ApiError
@@ -163,6 +163,8 @@ def submit_task(
     earned = 0
     session.flush()
     paused = reliability.is_paused(session, user)
+    if reason is None:
+        feed.promote(session, ads)
     if reason is None and not paused:
         room = settings.daily_token_cap - earned_today(session, user)
         earned = max(0, min(settings.round_rewards[len(ads)], room))

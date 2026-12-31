@@ -4,7 +4,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Response, U
 from sqlalchemy import select
 from sqlalchemy.orm import Session, undefer
 
-from app import critique, gemini, images, ledger, moderation, reports, task_sets
+from app import critique, feed, gemini, images, ledger, moderation, reports, task_sets
 from app.config import get_settings
 from app.daily import require_daily
 from app.db import get_session
@@ -111,8 +111,10 @@ def my_ads(user: User = Depends(require_daily), session: Session = Depends(get_s
     query = select(Ad).where(Ad.owner_id == user.id, Ad.status != "removed").order_by(Ad.id.desc())
     counts = task_sets.comparison_counts(session)
     ads = [AdOut.model_validate(ad) for ad in session.scalars(query)]
+    real = feed.real_comparisons(session, [ad.id for ad in ads])
     for ad in ads:
         ad.n_reviews = counts.get(ad.id, 0)
+        ad.feed_comparisons = real.get(ad.id, 0)
     return ads
 
 

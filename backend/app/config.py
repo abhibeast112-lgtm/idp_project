@@ -47,6 +47,13 @@ class Settings(BaseSettings):
     daily_required: bool = True  # the rest of the app stays closed until the daily is done
     daily_timezone: str = "Asia/Kolkata"
 
+    # Feed
+    feed_min_comparisons: int = 10  # real review rounds before a new ad reaches the feed
+    feed_page_size: int = 10
+    comment_max_length: int = 300
+    comment_cost: int = 2  # never refunded, even if the comment is deleted
+    comments_per_minute: int = 5
+
     # Task validity and set construction (spec sections 4 and 5)
     min_reason_length: int = 10
     recent_tasks_excluded: int = 3

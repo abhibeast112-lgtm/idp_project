@@ -11,6 +11,8 @@ import AuthPage from './Pages/AuthPage'
 import RequireAuth from './components/RequireAuth'
 import RequireDaily from './components/RequireDaily'
 import ReportPage from './Pages/ReportPage'
+import FeedPage from './Pages/FeedPage'
+import ProfilePage from './Pages/ProfilePage'
 import './App.css'
 
 function App() {
@@ -26,6 +28,8 @@ function App() {
           <Route path="/review" element={<RequireAuth><ReviewPage /></RequireAuth>} />
           <Route path="/ads/:adId" element={<RequireAuth><RequireDaily><ReportPage /></RequireDaily></RequireAuth>} />
           <Route path="/login" element={<AuthPage />} />
+          <Route path="/feed" element={<RequireAuth><RequireDaily><FeedPage /></RequireDaily></RequireAuth>} />
+          <Route path="/u/:handle" element={<RequireAuth><RequireDaily><ProfilePage /></RequireDaily></RequireAuth>} />
           <Route path="/upload" element={<RequireAuth><RequireDaily><UploadPage /></RequireDaily></RequireAuth>} />
           <Route path="/history" element={<RequireAuth><RequireDaily><HistoryPage /></RequireDaily></RequireAuth>} />
           <Route path="/settings" element={<RequireDaily><SettingsPage /></RequireDaily>} />

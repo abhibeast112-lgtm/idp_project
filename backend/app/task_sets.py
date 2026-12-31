@@ -47,6 +47,10 @@ def choose(session: Session, user: User, size: int, rng: random.Random | None = 
 
     use_gold = bool(gold) and rng.random() < settings.gold_rate
     needed = size - use_gold
+    # Ads already on the feed carry visible votes, so they are only used to make up numbers.
+    unseen = [ad for ad in pool if ad.feed_at is None]
+    if len(unseen) >= needed:
+        pool = unseen
     if len(pool) < needed:
         raise ApiError(409, "NOT_ENOUGH_ADS", "There are not enough new ads to review yet. Try again later.")
 

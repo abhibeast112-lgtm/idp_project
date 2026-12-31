@@ -15,7 +15,7 @@ BREVO_URL = "https://api.brevo.com/v3/smtp/email"
 def send_code(email: str, code: str) -> None:
     settings = get_settings()
     text = (
-        f"Your AdVit sign-up code is {code}. It works for {settings.code_expire_minutes} minutes.\n\n"
+        f"Your MIRAGE sign-up code is {code}. It works for {settings.code_expire_minutes} minutes.\n\n"
         "If you did not ask for it, you can ignore this email."
     )
     if settings.email_backend == "console":
@@ -23,9 +23,9 @@ def send_code(email: str, code: str) -> None:
         return
 
     body = {
-        "sender": {"name": "AdVit", "email": settings.email_from},
+        "sender": {"name": "MIRAGE", "email": settings.email_from},
         "to": [{"email": email}],
-        "subject": "Your AdVit sign-up code",
+        "subject": "Your MIRAGE sign-up code",
         "textContent": text,
     }
     request = urllib.request.Request(

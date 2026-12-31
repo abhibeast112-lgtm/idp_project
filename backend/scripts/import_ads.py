@@ -21,7 +21,7 @@ from app.errors import ApiError
 from app.models import Ad, AdImage, User
 from app.security import hash_password
 
-TEAM_HANDLE = "advit_team"
+TEAM_HANDLE = "mirage_team"
 
 
 def read_rows(folder: Path) -> list[dict]:
@@ -65,7 +65,7 @@ def import_folder(session, folder: Path) -> tuple[int, int]:
     if team is None:
         # Nobody logs in as this account, so its password is random and discarded.
         team = User(
-            email="team@advit.invalid",
+            email="team@mirage.invalid",
             handle=TEAM_HANDLE,
             password_hash=hash_password(secrets.token_urlsafe(32)),
         )

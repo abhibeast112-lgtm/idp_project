@@ -171,3 +171,9 @@
     display: none;
   }
 }
+
+#root .nav-credits a.credits-text {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+}

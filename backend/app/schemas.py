@@ -81,6 +81,8 @@ class AdOut(BaseModel):
     image_key: str = Field(exclude=True)
     created_at: UtcDatetime
     n_reviews: int = 0
+    feed_at: UtcDatetime | None = None
+    feed_comparisons: int = 0
 
     @computed_field
     @property
@@ -99,6 +101,9 @@ class MetaOut(BaseModel):
     google_client_id: str | None
     email_signup: bool
     demo_login: bool
+    feed_min_comparisons: int
+    comment_max_length: int
+    comment_cost: int
 
 
 class TaskAdOut(BaseModel):
@@ -266,3 +271,53 @@ class MetricsOut(BaseModel):
     synthetic_tasks: int
     open_flags: int
     ledger_mismatches: int
+
+
+class PostOut(BaseModel):
+    """An ad as the feed shows it."""
+
+    id: int
+    title: str
+    category: str
+    copy_text: str
+    image_url: str
+    handle: str
+    is_demo: bool
+    posted_at: UtcDatetime
+    up: int
+    down: int
+    my_vote: int
+    comments: int
+    is_mine: bool
+
+
+class FeedOut(BaseModel):
+    posts: list[PostOut]
+    next_offset: int | None
+
+
+class VoteIn(BaseModel):
+    value: Literal[-1, 0, 1]
+
+
+class CommentIn(BaseModel):
+    body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+
+
+class CommentOut(BaseModel):
+    id: int
+    handle: str
+    is_demo: bool
+    body: str
+    created_at: UtcDatetime
+    can_delete: bool
+
+
+class ProfileOut(BaseModel):
+    handle: str
+    is_demo: bool
+    joined: UtcDatetime
+    streak: int
+    upvotes: int
+    comments_written: int
+    posts: list[PostOut]

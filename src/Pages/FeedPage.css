@@ -1,0 +1,198 @@
+.feed-page {
+  max-width: 620px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 32px 16px 56px;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.feed-page h1 {
+  margin: 8px 0;
+  line-height: 1.15;
+}
+
+.post {
+  margin: 20px 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.post header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.post h2 {
+  margin: 12px 0 4px;
+  font-size: 18px;
+}
+
+.post img {
+  display: block;
+  width: 100%;
+  margin: 12px 0;
+  border-radius: 10px;
+}
+
+.post footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.post-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.post-avatar.large {
+  width: 72px;
+  height: 72px;
+  font-size: 28px;
+}
+
+.post-handle {
+  color: var(--text-h);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.post-meta,
+.post-count {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.post-demo {
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--text);
+}
+
+.post-action {
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.post-action:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.post-action.up[aria-pressed='true'] {
+  border-color: #16a34a;
+  background: #16a34a;
+  color: #ffffff;
+}
+
+.post-action.down[aria-pressed='true'] {
+  border-color: #dc2626;
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.post-link {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* The comment list takes its own row under the buttons. */
+.post-comments {
+  order: 1;
+  width: 100%;
+}
+
+.post-comments ul {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.post-comments li {
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.post-comments form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.post-comments textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font: inherit;
+  resize: vertical;
+}
+
+.post-error {
+  color: #dc2626;
+  font-size: 13px;
+}
+
+.profile-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 24px;
+  margin: 16px 0;
+}
+
+.profile-stats dt {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.profile-stats dd {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+/* App.css styles every link as a pill; handles are plain text links. */
+#root .post a.post-handle,
+#root .post-comments a {
+  display: inline;
+  padding: 0;
+  background: none;
+  color: var(--text-h);
+  font-size: 14px;
+  font-weight: 700;
+}

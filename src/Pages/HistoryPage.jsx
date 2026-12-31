@@ -24,6 +24,12 @@ export default function HistoryPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
+  const [needed, setNeeded] = useState(null);
+
+  useEffect(() => {
+    api('/meta').then((meta) => setNeeded(meta.feed_min_comparisons)).catch(() => {});
+  }, []);
+
   useEffect(() => {
     api('/me/ads')
       .then(setAds)
@@ -126,6 +132,13 @@ export default function HistoryPage() {
                   </div>
                 </div>
 
+                {ad.status === 'live' && needed && (
+                  <p className="history-description">
+                    {ad.feed_at
+                      ? 'On the feed.'
+                      : `In review rounds: ${Math.min(ad.feed_comparisons, needed)} of ${needed} before it reaches the feed.`}
+                  </p>
+                )}
                 {ad.copy_text && <p className="history-description">{ad.copy_text}</p>}
                 {ad.declared_audience && <p className="history-description">For: {ad.declared_audience}</p>}
               </div>

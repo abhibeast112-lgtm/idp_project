@@ -20,6 +20,9 @@ export default function Navbar() { //In react we use HTML under a function. Expo
                 <BubbleButton as={NavLink} to="/" end className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
                     Home
                 </BubbleButton>
+                <BubbleButton as={NavLink} to="/feed" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+                    Feed
+                </BubbleButton>
                 <BubbleButton as={NavLink} to="/review" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
                     Review
                 </BubbleButton>
@@ -36,7 +39,7 @@ export default function Navbar() { //In react we use HTML under a function. Expo
 
             {user ? (
                 <div className="nav-credits">
-                    <span className="credits-text">{user.handle}</span>
+                    <Link to={`/u/${user.handle}`} className="credits-text">{user.handle}</Link>
                     {daily?.streak > 0 && <span className="credits-text" title="Days in a row">🔥 {daily.streak}</span>}
                     <span className="credits-value">{user.token_balance} {user.token_balance === 1 ? 'token' : 'tokens'}</span>
                     <button type="button" className="nav-auth-btn" onClick={logout}>Log out</button>
