@@ -1,6 +1,7 @@
 """All settings. Every value can be overridden by an environment variable or .env."""
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -14,7 +15,19 @@ class Settings(BaseSettings):
     environment: str = "development"
     database_url: str = "sqlite:///./advit.db"
     jwt_secret: str = DEV_SECRET
-    invite_code: str | None = None  # if set, needed to sign up
+
+    # "Continue with Google". The client ID is public, not a secret.
+    google_client_id: str | None = None
+
+    # Sign-up codes. "console" prints them in the server terminal; "brevo" emails them.
+    email_backend: Literal["console", "brevo"] = "console"
+    brevo_api_key: str | None = None
+    email_from: str | None = None  # a sender address verified in Brevo
+    code_expire_minutes: int = 10
+    code_max_attempts: int = 5
+    code_resend_seconds: int = 60
+    code_sends_per_hour: int = 5
+    email_daily_cap: int = 200
     jwt_expire_minutes: int = 60 * 24 * 7
     cors_origins: list[str] = ["http://localhost:5173"]
 
@@ -32,6 +45,17 @@ class Settings(BaseSettings):
     recent_tasks_excluded: int = 3
 
     gold_rate: float = 0.2  # share of tasks that include a broken check ad
+    gold_fail_limit: int = 2  # picks of a broken ad as best before rewards pause
+
+    # Ranking and reviewer weighting (spec section 8, A and B)
+    rank_every: int = 10  # recompute after this many new reviews
+    rank_prior_precision: float = 1.0  # strength of the pull towards "average"
+    weight_prior_agreement: float = 0.7  # assumed agreement for a new reviewer
+    weight_prior_pairs: int = 20
+    weight_min: float = 0.2
+    weight_max: float = 1.5
+
+    report_min_reviewers: int = 3  # before written feedback is shown
 
     categories: list[str] = [
         "E-Commerce", "Food & Drink", "Fashion", "Tech", "SaaS", "Fitness", "Education", "Other",
@@ -43,10 +67,6 @@ class Settings(BaseSettings):
     max_image_bytes: int = 5 * 1024 * 1024
     max_image_side: int = 1600
 
-    @property
-    def invite_required(self) -> bool:
-        return bool(self.invite_code)
-
     gemini_api_key: str | None = None
     critique_model: str | None = None
 
@@ -54,9 +74,16 @@ class Settings(BaseSettings):
     def check_secret(self):
         if self.environment == "production" and self.jwt_secret == DEV_SECRET:
             raise ValueError("JWT_SECRET must be set in production")
-        if self.environment == "production" and not self.invite_code:
-            raise ValueError("INVITE_CODE must be set in production")
+        if self.environment == "production" and not (self.google_client_id or self.email_signup):
+            raise ValueError("Set GOOGLE_CLIENT_ID, or nobody can sign up")
+        if self.email_backend == "brevo" and not (self.brevo_api_key and self.email_from):
+            raise ValueError("Set BREVO_API_KEY and EMAIL_FROM to send email")
         return self
+
+    @property
+    def email_signup(self) -> bool:
+        # A code printed in a production log can never reach the person signing up.
+        return self.email_backend != "console" or self.environment != "production"
 
     @property
     def sqlalchemy_url(self) -> str:

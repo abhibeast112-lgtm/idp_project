@@ -3,8 +3,17 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app import mailer
 from app.db import Base, get_session, make_engine
 from app.main import app
+
+
+@pytest.fixture(autouse=True)
+def outbox(monkeypatch):
+    """Sign-up codes by email address, instead of sending anything."""
+    sent = {}
+    monkeypatch.setattr(mailer, "send_code", sent.__setitem__)
+    return sent
 
 
 @pytest.fixture

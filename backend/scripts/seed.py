@@ -11,7 +11,7 @@ from datetime import timedelta
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from sqlalchemy import select
 
-from app import images, ledger
+from app import images, ledger, ranking
 from app.config import get_settings
 from app.db import SessionLocal
 from app.models import Ad, AdAnnotation, AdImage, Task, TaskItem, User, now
@@ -111,7 +111,17 @@ def seed(session, rng: random.Random) -> bool:
             session.add_all(TaskItem(task_id=task.id, ad_id=ad.id, position=i) for i, ad in enumerate(chosen))
             for polarity, ad in (("best", best), ("worst", worst)):
                 session.add(
-                    AdAnnotation(task_id=task.id, ad_id=ad.id, reviewer_id=reviewer.id, polarity=polarity)
+                    AdAnnotation(
+                        task_id=task.id,
+                        ad_id=ad.id,
+                        reviewer_id=reviewer.id,
+                        polarity=polarity,
+                        eyecatching=rng.randint(1, 3),
+                        memorability=rng.randint(1, 3),
+                        offensibility=rng.randint(-2, 0),
+                        brand_inclusion=rng.randint(0, 3),
+                        perceived_demographic=rng.sample(get_settings().demographics, 2),
+                    )
                 )
     session.commit()
     return True
@@ -122,6 +132,7 @@ def main():
         raise SystemExit("Refusing to add demo data to a production database.")
     with SessionLocal() as session:
         if seed(session, random.Random(42)):
+            ranking.run(session)
             print(f"Added demo data. Log in as demo@example.com / {DEMO_PASSWORD}")
         else:
             print("Demo data is already there.")

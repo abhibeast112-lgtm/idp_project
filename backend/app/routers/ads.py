@@ -4,12 +4,12 @@ from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session, undefer
 
-from app import images, ledger, moderation
+from app import images, ledger, moderation, reports, task_sets
 from app.config import get_settings
 from app.db import get_session
 from app.errors import ApiError
 from app.models import Ad, AdImage, User
-from app.schemas import AdOut, MetaOut
+from app.schemas import AdOut, MetaOut, ReportOut
 from app.security import current_user
 
 router = APIRouter()
@@ -70,12 +70,21 @@ def upload_ad(
 @router.get("/me/ads", response_model=list[AdOut])
 def my_ads(user: User = Depends(current_user), session: Session = Depends(get_session)):
     query = select(Ad).where(Ad.owner_id == user.id, Ad.status != "removed").order_by(Ad.id.desc())
-    return session.scalars(query).all()
+    counts = task_sets.comparison_counts(session)
+    ads = [AdOut.model_validate(ad) for ad in session.scalars(query)]
+    for ad in ads:
+        ad.n_reviews = counts.get(ad.id, 0)
+    return ads
 
 
 @router.get("/ads/{ad_id}", response_model=AdOut)
 def get_ad(ad_id: int, user: User = Depends(current_user), session: Session = Depends(get_session)):
     return owned_ad(session, ad_id, user)
+
+
+@router.get("/ads/{ad_id}/report", response_model=ReportOut)
+def report(ad_id: int, user: User = Depends(current_user), session: Session = Depends(get_session)):
+    return reports.build(session, owned_ad(session, ad_id, user))
 
 
 @router.delete("/ads/{ad_id}", status_code=204)

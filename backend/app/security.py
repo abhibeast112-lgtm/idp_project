@@ -18,7 +18,9 @@ def hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
 
-def verify_password(password: str, password_hash: str) -> bool:
+def verify_password(password: str, password_hash: str | None) -> bool:
+    if password_hash is None:
+        return False
     encoded = password.encode()
     # bcrypt only reads 72 bytes; registration rejects anything longer.
     return len(encoded) <= 72 and bcrypt.checkpw(encoded, password_hash.encode())

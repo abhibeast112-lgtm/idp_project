@@ -5,6 +5,8 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
+    // Google's sign-in button needs the page's origin, which plain http on localhost otherwise hides.
+    headers: { 'Referrer-Policy': 'no-referrer-when-downgrade' },
     proxy: { '/api': 'http://localhost:8000' },
   },
 })

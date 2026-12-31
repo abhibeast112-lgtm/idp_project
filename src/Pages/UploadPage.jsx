@@ -1,19 +1,9 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BubbleButton } from '../BubbleButton';
-import { useAds } from '../context/useAds';
+import { api } from '../api';
+import { useAuth } from '../context/useAuth';
 import './UploadPage.css';
-
-const CATEGORY_OPTIONS = [
-  'Minimalist',
-  'SaaS',
-  'Fitness',
-  'E-Commerce',
-  'Food & Drink',
-  'Tech',
-  'Fashion',
-  'Social Media',
-];
 
 function formatFileSize(bytes) {
   if (bytes < 1024) return `${bytes} B`;
@@ -31,17 +21,23 @@ function fileNameToTitle(name) {
 
 export default function UploadPage() {
   const navigate = useNavigate();
-  const { ads, uploadAd } = useAds();
+  const { user, setBalance } = useAuth();
+  const [meta, setMeta] = useState(null);
   const fileInputRef = useRef(null);
 
   const [selectedFile, setSelectedFile] = useState(null);
   const [title, setTitle] = useState('');
-  const [tag, setTag] = useState('Minimalist');
-  const [description, setDescription] = useState('');
+  const [tag, setTag] = useState('');
+  const [copyText, setCopyText] = useState('');
+  const [audience, setAudience] = useState('');
   const [isDragging, setIsDragging] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [lastUploaded, setLastUploaded] = useState(null);
+
+  useEffect(() => {
+    api('/meta').then(setMeta).catch((err) => setError(err.message));
+  }, []);
 
   const previewUrl = useMemo(() => {
     if (!selectedFile) return '';
@@ -61,8 +57,8 @@ export default function UploadPage() {
 
     if (!file) return;
 
-    if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
-      setError('Please select a valid image or video file (PNG, JPG, WebP, GIF, MP4, WebM).');
+    if (!file.type.startsWith('image/')) {
+      setError('Please select a valid image file (PNG, JPG, WebP or GIF).');
       return;
     }
 
@@ -111,45 +107,52 @@ export default function UploadPage() {
       return;
     }
 
+    if (!tag) {
+      setError('Please choose a category.');
+      return;
+    }
+
     const finalTitle = title.trim() || fileNameToTitle(selectedFile.name) || 'Untitled Advertisement';
+    const form = new FormData();
+    form.append('image', selectedFile);
+    form.append('title', finalTitle.slice(0, 100));
+    form.append('category', tag);
+    form.append('copy_text', copyText);
+    form.append('declared_audience', audience);
 
     try {
       setIsSubmitting(true);
-      const createdId = await uploadAd({
-        file: selectedFile,
-        title: finalTitle,
-        tag,
-        description,
-      });
-
-      setLastUploaded({ id: createdId, title: finalTitle });
+      await api('/ads', { method: 'POST', form });
+      setBalance(user.token_balance - meta.post_ad_cost);
+      setLastUploaded({ title: finalTitle });
       setSelectedFile(null);
       setTitle('');
-      setDescription('');
+      setCopyText('');
+      setAudience('');
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
-    } catch {
-      setError('Could not save your advertisement. Please try again with a smaller file.');
+    } catch (err) {
+      setError(err.message);
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const isVideo = selectedFile?.type.startsWith('video/');
+  const canAfford = meta && user.token_balance >= meta.post_ad_cost;
 
   return (
     <main className="upload-page">
       <div className="upload-header">
         <h1>Upload your advertisement</h1>
-        <p>Select an image or video from your system to publish it for reviews and track its ratings in History.</p>
+        <p>Select an image to publish it for reviews. Posting an ad costs {meta?.post_ad_cost ?? '...'} tokens; you have {user.token_balance}.</p>
       </div>
 
       {lastUploaded && (
         <div className="upload-success-banner" role="status">
           <div className="upload-success-text">
             <strong>&ldquo;{lastUploaded.title}&rdquo; uploaded!</strong>
-            <span>It is now saved in your Upload History and ready for reviewers.</span>
+            <span>It is now live and will appear in review sets.</span>
           </div>
           <div className="upload-success-actions">
             <button
@@ -158,13 +161,6 @@ export default function UploadPage() {
               onClick={() => navigate('/history')}
             >
               View in History
-            </button>
-            <button
-              type="button"
-              className="inline-link-btn secondary"
-              onClick={() => navigate(`/review?adId=${encodeURIComponent(lastUploaded.id)}`)}
-            >
-              Review Now
             </button>
           </div>
         </div>
@@ -175,7 +171,7 @@ export default function UploadPage() {
           ref={fileInputRef}
           id="ad-file-input"
           type="file"
-          accept="image/*,video/*"
+          accept="image/png,image/jpeg,image/webp,image/gif"
           className="visually-hidden-file-input"
           onChange={handleInputChange}
         />
@@ -203,16 +199,12 @@ export default function UploadPage() {
             <p className="dropzone-title">
               Drag &amp; drop your ad file here, or <span>browse from your system</span>
             </p>
-            <p className="dropzone-hint">Supports images (PNG, JPG, WebP, GIF) and videos (MP4, WebM)</p>
+            <p className="dropzone-hint">PNG, JPG, WebP or GIF, up to 5 MB</p>
           </div>
         ) : (
           <div className="file-preview-box">
             <div className="file-preview-media">
-              {isVideo ? (
-                <video src={previewUrl} controls className="preview-media-el" />
-              ) : (
-                <img src={previewUrl} alt="Selected advertisement preview" className="preview-media-el" />
-              )}
+              <img src={previewUrl} alt="Selected advertisement preview" className="preview-media-el" />
             </div>
             <div className="file-preview-meta">
               <div className="file-meta-info">
@@ -220,7 +212,7 @@ export default function UploadPage() {
                   {selectedFile.name}
                 </span>
                 <span className="file-size">
-                  {isVideo ? 'Video' : 'Image'} &middot; {formatFileSize(selectedFile.size)}
+                  {formatFileSize(selectedFile.size)}
                 </span>
               </div>
               <div className="file-meta-actions">
@@ -257,9 +249,9 @@ export default function UploadPage() {
           </div>
 
           <div className="form-group">
-            <span id="ad-category-label" className="field-label">Category / Style</span>
+            <span id="ad-category-label" className="field-label">Product Category</span>
             <div className="category-pills" role="group" aria-labelledby="ad-category-label">
-              {CATEGORY_OPTIONS.map((option) => (
+              {(meta?.categories ?? []).map((option) => (
                 <button
                   key={option}
                   type="button"
@@ -273,14 +265,26 @@ export default function UploadPage() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="ad-description">Notes for Reviewers (optional)</label>
+            <label htmlFor="ad-copy">Ad Text (optional)</label>
             <textarea
-              id="ad-description"
+              id="ad-copy"
               rows={3}
-              placeholder="Share target audience, campaign goal, or specific feedback you'd like..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              maxLength={400}
+              placeholder="The headline and body text of the ad"
+              value={copyText}
+              onChange={(e) => setCopyText(e.target.value)}
+              maxLength={1000}
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="ad-audience">Target Audience (optional)</label>
+            <input
+              id="ad-audience"
+              type="text"
+              placeholder="e.g., college students who drink coffee"
+              value={audience}
+              onChange={(e) => setAudience(e.target.value)}
+              maxLength={200}
             />
           </div>
         </div>
@@ -295,16 +299,16 @@ export default function UploadPage() {
           <BubbleButton
             type="submit"
             className="page-btn primary"
-            disabled={isSubmitting}
+            disabled={isSubmitting || !canAfford}
           >
-            {isSubmitting ? 'Uploading...' : 'Upload Advertisement'}
+            {isSubmitting ? 'Uploading...' : meta && !canAfford ? 'Not enough tokens' : 'Upload Advertisement'}
           </BubbleButton>
           <BubbleButton
             type="button"
             className="page-btn"
             onClick={() => navigate('/history')}
           >
-            View Upload History ({ads.length})
+            View Upload History
           </BubbleButton>
           <BubbleButton
             type="button"

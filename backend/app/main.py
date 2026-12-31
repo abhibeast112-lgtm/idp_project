@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import get_session
 from app.errors import register_error_handlers
-from app.routers import ads, auth, tasks
+from app.routers import admin, ads, auth, tasks
 
 app = FastAPI(title="AdVit API", docs_url="/api/docs", openapi_url="/api/openapi.json")
 app.add_middleware(
@@ -22,6 +22,7 @@ api = APIRouter(prefix="/api")
 api.include_router(auth.router)
 api.include_router(ads.router)
 api.include_router(tasks.router)
+api.include_router(admin.router)
 
 
 @api.get("/health")

@@ -7,24 +7,23 @@ import HistoryPage from './Pages/HistoryPage'
 import SettingsPage from './Pages/SettingsPage'
 import AuthPage from './Pages/AuthPage'
 import RequireAuth from './components/RequireAuth'
-import { AdsProvider } from './context/AdsContext'
+import ReportPage from './Pages/ReportPage'
 import './App.css'
 
 function App() {
   return (
-    <AdsProvider>
       <div className="App">
         <Navbar />
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/review" element={<RequireAuth><ReviewPage /></RequireAuth>} />
+          <Route path="/ads/:adId" element={<RequireAuth><ReportPage /></RequireAuth>} />
           <Route path="/login" element={<AuthPage />} />
-          <Route path="/upload" element={<UploadPage />} />
-          <Route path="/history" element={<HistoryPage />} />
+          <Route path="/upload" element={<RequireAuth><UploadPage /></RequireAuth>} />
+          <Route path="/history" element={<RequireAuth><HistoryPage /></RequireAuth>} />
           <Route path="/settings" element={<SettingsPage />} />
         </Routes>
       </div>
-    </AdsProvider>
   )
 }
 

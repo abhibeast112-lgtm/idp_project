@@ -1,14 +1,20 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints, computed_field, field_validator
+
+
+# SQLite drops the time zone. Without it, browsers would read UTC times as local time.
+UtcDatetime = Annotated[
+    datetime, AfterValidator(lambda d: d if d.tzinfo else d.replace(tzinfo=timezone.utc))
+]
 
 
 class RegisterIn(BaseModel):
     email: EmailStr
     handle: str = Field(min_length=3, max_length=30, pattern=r"^[A-Za-z0-9_]+$")
     password: str = Field(min_length=8, max_length=72)
-    invite_code: str = Field("", max_length=100)
+    code: str = Field(max_length=20)
 
     @field_validator("password")
     @classmethod
@@ -18,9 +24,18 @@ class RegisterIn(BaseModel):
         return value
 
 
+class SendCodeIn(BaseModel):
+    email: EmailStr
+    handle: str = Field(min_length=3, max_length=30, pattern=r"^[A-Za-z0-9_]+$")
+
+
 class LoginIn(BaseModel):
     email: EmailStr
     password: str
+
+
+class GoogleIn(BaseModel):
+    credential: str = Field(max_length=5000)
 
 
 class UserOut(BaseModel):
@@ -31,7 +46,7 @@ class UserOut(BaseModel):
     handle: str
     role: str
     token_balance: int
-    created_at: datetime
+    created_at: UtcDatetime
 
 
 class AuthOut(BaseModel):
@@ -47,7 +62,7 @@ class LedgerOut(BaseModel):
     delta: int
     reason: str
     balance_after: int
-    created_at: datetime
+    created_at: UtcDatetime
 
 
 class AdOut(BaseModel):
@@ -59,8 +74,14 @@ class AdOut(BaseModel):
     copy_text: str
     declared_audience: str
     status: str
-    image_key: str
-    created_at: datetime
+    image_key: str = Field(exclude=True)
+    created_at: UtcDatetime
+    n_reviews: int = 0
+
+    @computed_field
+    @property
+    def image_url(self) -> str:
+        return f"/api/images/{self.image_key}"
 
 
 class MetaOut(BaseModel):
@@ -72,7 +93,8 @@ class MetaOut(BaseModel):
     min_reason_length: int
     min_task_seconds: int
     max_image_bytes: int
-    invite_required: bool
+    google_client_id: str | None
+    email_signup: bool
 
 
 class TaskAdOut(BaseModel):
@@ -112,5 +134,48 @@ class SubmitIn(BaseModel):
 class SubmitOut(BaseModel):
     valid: bool
     invalid_reason: str | None
+    rewards_paused: bool
     tokens_earned: int
     token_balance: int
+
+
+class ScoreOut(BaseModel):
+    score: float
+    low: float
+    high: float
+    n_comparisons: int
+    updated_at: UtcDatetime
+
+
+class TagSummary(BaseModel):
+    count: int
+    eyecatching: float | None
+    memorability: float | None
+    offensibility: float | None
+    brand_inclusion: float | None
+    reasons: list[str]
+
+
+class ReportOut(BaseModel):
+    ad: AdOut
+    score: ScoreOut | None
+    reviewers_with_comments: int
+    reviewers_needed: int
+    best: TagSummary | None
+    worst: TagSummary | None
+    demographics: dict[str, int] | None
+
+
+class RunOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    run_at: UtcDatetime
+    n_tasks: int
+    n_ads: int
+
+
+class ReviewerOut(BaseModel):
+    id: int
+    handle: str
+    gold_fails: int

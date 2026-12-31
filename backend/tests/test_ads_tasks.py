@@ -5,7 +5,7 @@ from datetime import timedelta
 import pytest
 from PIL import Image
 
-from app import ledger, task_sets
+from app import ledger, mailer, task_sets
 from app.config import get_settings
 from app.errors import ApiError
 from app.models import Ad, Task, User, now
@@ -19,6 +19,8 @@ def png() -> bytes:
 
 def signup(client, name):
     body = {"email": f"{name}@example.com", "handle": name, "password": "long-enough-pw"}
+    client.post("/api/auth/send-code", json={"email": body["email"], "handle": name})
+    body["code"] = mailer.send_code.__self__[body["email"]]
     token = client.post("/api/auth/register", json=body).json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
 
@@ -71,7 +73,8 @@ def test_upload_costs_tokens_until_none_left(client):
     assert upload(client, headers).json()["code"] == "INSUFFICIENT_TOKENS"
     assert len(client.get("/api/me/ads", headers=headers).json()) == 3
 
-    served = client.get(f"/api/images/{ads[0].json()['image_key']}")
+    assert client.get("/api/me/ads", headers=headers).json()[0]["created_at"].endswith("Z")
+    served = client.get(ads[0].json()["image_url"])
     assert served.headers["content-type"] == "image/webp"
 
 
@@ -87,7 +90,7 @@ def test_delete_hides_ad_and_others_cannot_see_it(client):
     assert client.get(f"/api/ads/{ad['id']}", headers=other).status_code == 404
     assert client.delete(f"/api/ads/{ad['id']}", headers=other).status_code == 404
     assert client.delete(f"/api/ads/{ad['id']}", headers=headers).status_code == 204
-    assert client.get(f"/api/images/{ad['image_key']}").status_code == 404
+    assert client.get(ad["image_url"]).status_code == 404
 
 
 def test_review_flow_pays_once_and_hides_identity(client, session):
@@ -101,7 +104,8 @@ def test_review_flow_pays_once_and_hides_identity(client, session):
     age_task(session, task["task_id"])
     url = f"/api/tasks/{task['task_id']}/submit"
     result = client.post(url, headers=headers, json=answer(task["items"])).json()
-    assert result == {"valid": True, "invalid_reason": None, "tokens_earned": 1, "token_balance": 11}
+    assert result == {"valid": True, "invalid_reason": None, "rewards_paused": False,
+                      "tokens_earned": 1, "token_balance": 11}
     again = client.post(url, headers=headers, json=answer(task["items"]))
     assert again.json()["code"] == "ALREADY_SUBMITTED"
     assert balance(client, headers) == 11

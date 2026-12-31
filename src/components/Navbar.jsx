@@ -31,7 +31,7 @@ export default function Navbar() { //In react we use HTML under a function. Expo
             {user ? (
                 <div className="nav-credits">
                     <span className="credits-text">{user.handle}</span>
-                    <span className="credits-value">{user.token_balance} tokens</span>
+                    <span className="credits-value">{user.token_balance} {user.token_balance === 1 ? 'token' : 'tokens'}</span>
                     <button type="button" className="nav-auth-btn" onClick={logout}>Log out</button>
                 </div>
             ) : (

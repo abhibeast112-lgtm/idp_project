@@ -5,6 +5,7 @@ Spec: `idp_context.md`. Current state and agreed changes to the spec: `STATUS.md
 ## How to work (requested by Aradhya, applies to every session)
 - Work in stages. Stop partway through a piece of work, explain what was done so far, and ask refinement questions before continuing.
 - Stay on the `gugugaga` branch. Do not switch or create branches.
+- Do not commit or push. Aradhya handles git (from 28 December 2026).
 
 ## Decisions
 - Review is best/worst of 5 ads, replacing the star rating.
@@ -18,8 +19,16 @@ Spec: `idp_context.md`. Current state and agreed changes to the spec: `STATUS.md
 - Reviewers see image, copy text and audience; never title or owner.
 - Uploads go live after an automatic check; only flagged ones wait for a teammate.
 - Demographic tags: age bands (13-17, 18-24, 25-34, 35-49, 50+) plus interest groups.
-- All review tags are required. Sign-up needs an invite code (`INVITE_CODE`).
+- All review tags are required. Sign-up: details first, then a one-time code emailed to that address (Brevo in production, printed in the terminal locally). This replaced the shared invite code (31 December 2026).
+- "Continue with Google" is the main way to sign up (31 December 2026). Email-code sign-up is off in production until the app has its own email account.
 - Navbar: text logo, token count, log out.
+- Team ads are loaded with `scripts/import_ads.py`, free of token cost.
+- Ad owners see reasons and tags only after 3 reviews.
+- Reasons and tags unlock after written reasons from 3 different reviewers.
+- Owners see a score out of 100 with its likely range.
+- Broken-ad attention check: after 2 fails a reviewer earns nothing and is left out of ranking until an admin clears them.
+- After the report page and deployment: replace the rule-of-thumb reviewer weight with a Chen et al. 2013 (Crowd-BT, doi:10.1145/2433396.2433420) style joint model.
+- 1-2 January: experiment with labelled simulated spammers comparing no defence, the current rule and Crowd-BT.
 
 ## Commands
 Frontend (repo root): `npm run dev`, `npm run lint`, `npm run build`

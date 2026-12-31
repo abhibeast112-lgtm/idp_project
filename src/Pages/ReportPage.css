@@ -1,0 +1,144 @@
+.report-page {
+  max-width: 1080px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 32px 24px 56px;
+  box-sizing: border-box;
+  text-align: left;
+}
+
+.report-page h1 {
+  margin: 12px 0 8px;
+  font-size: 36px;
+  line-height: 1.15;
+}
+
+.report-page a {
+  display: inline-block;
+  padding: 0;
+  background: none;
+  color: var(--accent);
+}
+
+.report-top,
+.report-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 24px;
+}
+
+.report-card {
+  margin-top: 24px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  overflow-wrap: anywhere;
+}
+
+.report-card h2 {
+  font-size: 20px;
+}
+
+.report-image {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  margin-bottom: 12px;
+  object-fit: contain;
+}
+
+.report-note {
+  font-size: 13px;
+}
+
+.report-score {
+  font-size: 64px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-h);
+}
+
+.report-score span {
+  font-size: 20px;
+  font-weight: 400;
+  color: var(--text);
+}
+
+.report-range {
+  position: relative;
+  height: 10px;
+  margin: 12px 0 16px;
+  border-radius: 999px;
+  background: var(--code-bg);
+}
+
+.report-range div {
+  position: absolute;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  opacity: 0.35;
+}
+
+.report-range span {
+  position: absolute;
+  top: -4px;
+  width: 4px;
+  height: 18px;
+  margin-left: -2px;
+  background: var(--accent);
+}
+
+.report-tags {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.report-tags dt {
+  font-size: 13px;
+}
+
+.report-tags dd {
+  margin: 0;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.report-tags dd span {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text);
+}
+
+.report-reasons {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.report-bars {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-bars li {
+  display: grid;
+  grid-template-columns: 110px 1fr 32px;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.report-bars li > div {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--code-bg);
+}
+
+.report-bars li > div > div {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}

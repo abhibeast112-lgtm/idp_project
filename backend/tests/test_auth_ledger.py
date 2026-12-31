@@ -1,6 +1,6 @@
 import pytest
 
-from app import ledger
+from app import ledger, mailer
 from app.config import get_settings
 from app.errors import ApiError
 from app.models import User
@@ -9,7 +9,10 @@ ACCOUNT = {"email": "Test@Example.com", "handle": "tester", "password": "long-en
 
 
 def register(client, **changes):
-    return client.post("/api/auth/register", json={**ACCOUNT, **changes})
+    body = {**ACCOUNT, **changes}
+    client.post("/api/auth/send-code", json={"email": body["email"], "handle": body["handle"]})
+    code = mailer.send_code.__self__.get(body["email"].lower(), "000000")
+    return client.post("/api/auth/register", json={"code": code, **body})
 
 
 def make_user(session):
@@ -88,7 +91,52 @@ def test_consistency_check_finds_drift(session):
     assert ledger.find_mismatches(session) == [(user.id, 99, 10)]
 
 
-def test_invite_code(client, monkeypatch):
-    monkeypatch.setattr(get_settings(), "invite_code", "join-advit")
-    assert register(client).json()["code"] == "BAD_INVITE_CODE"
-    assert register(client, invite_code="join-advit").status_code == 201
+def send(client, email="new@example.com", handle="newbie"):
+    return client.post("/api/auth/send-code", json={"email": email, "handle": handle})
+
+
+def finish(client, code, email="new@example.com"):
+    body = {"email": email, "handle": "newbie", "password": "long-enough-pw", "code": code}
+    return client.post("/api/auth/register", json=body)
+
+
+def test_account_needs_the_emailed_code(client, outbox):
+    assert finish(client, "123456").json()["code"] == "BAD_CODE"  # none was sent
+    assert send(client).status_code == 204
+    code = outbox["new@example.com"]
+    assert len(code) == 6 and code.isdigit()
+    wrong = "000000" if code != "000000" else "111111"
+    assert finish(client, wrong).json()["code"] == "BAD_CODE"
+    assert finish(client, code).status_code == 201
+
+
+def test_code_locks_after_too_many_guesses(client, outbox):
+    send(client)
+    code = outbox["new@example.com"]
+    for _ in range(get_settings().code_max_attempts):
+        finish(client, "wrong!")
+    assert finish(client, code).json()["code"] == "BAD_CODE"
+
+
+def test_code_expires(client, outbox, monkeypatch):
+    monkeypatch.setattr(get_settings(), "code_expire_minutes", -1)
+    send(client)
+    assert finish(client, outbox["new@example.com"]).json()["code"] == "BAD_CODE"
+
+
+def test_sending_is_limited(client, monkeypatch):
+    assert send(client).status_code == 204
+    assert send(client).json()["code"] == "TOO_SOON"
+    monkeypatch.setattr(get_settings(), "code_resend_seconds", 0)
+    for _ in range(get_settings().code_sends_per_hour - 1):
+        assert send(client).status_code == 204
+    assert send(client).json()["code"] == "TOO_MANY_CODES"
+    monkeypatch.setattr(get_settings(), "email_daily_cap", 5)
+    assert send(client, "other@example.com", "other").json()["code"] == "EMAIL_LIMIT"
+
+
+def test_no_email_for_taken_accounts(client, outbox):
+    register(client)
+    outbox.clear()
+    assert send(client, ACCOUNT["email"], "fresh").json()["code"] == "ALREADY_REGISTERED"
+    assert not outbox

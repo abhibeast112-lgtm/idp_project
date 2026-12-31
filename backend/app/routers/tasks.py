@@ -1,11 +1,11 @@
 from datetime import timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import ledger, task_sets
+from app import ledger, ranking, reliability, task_sets
 from app.config import get_settings
 from app.db import get_session
 from app.errors import ApiError
@@ -95,6 +95,7 @@ def rewards_today(session: Session, user: User) -> int:
 def submit_task(
     task_id: int,
     body: SubmitIn,
+    background: BackgroundTasks,
     user: User = Depends(current_user),
     session: Session = Depends(get_session),
 ):
@@ -149,9 +150,19 @@ def submit_task(
         )
 
     earned = 0
-    if reason is None and rewards_today(session, user) < settings.daily_reward_cap:
+    session.flush()
+    paused = reliability.is_paused(session, user)
+    if reason is None and not paused and rewards_today(session, user) < settings.daily_reward_cap:
         earned = settings.task_reward
         ledger.apply(session, user, earned, "task_reward", "task", task.id)
     session.commit()
     session.refresh(user)
-    return SubmitOut(valid=reason is None, invalid_reason=reason, tokens_earned=earned, token_balance=user.token_balance)
+    if ranking.is_due(session):
+        background.add_task(ranking.run_in_new_session, session.get_bind())
+    return SubmitOut(
+        valid=reason is None,
+        invalid_reason=reason,
+        rewards_paused=paused,
+        tokens_earned=earned,
+        token_balance=user.token_balance,
+    )
