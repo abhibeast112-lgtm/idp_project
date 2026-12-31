@@ -1,6 +1,7 @@
 import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import { BubbleButton } from '../BubbleButton';
+import appLogo from '../assets/logo.jpeg';
 import './Navbar.css';
 
 export default function Navbar() { //In react we use HTML under a function. Export default makes this function available to other files.
@@ -8,7 +9,12 @@ export default function Navbar() { //In react we use HTML under a function. Expo
     return ( //return all the below structure on the page.
         <header className="nav-container"> {/*className are used so I can edit and css them up */}
             <Link to="/" className="nav-logo">
-                <span className="nav-logo-name">AdVit</span>
+                <img
+                    src={appLogo}
+                    alt=""
+                    className="nav-logo-img"
+                />
+                <span className="nav-logo-name">MIRAGE</span>
             </Link>
             <nav className="nav-links">
                 <BubbleButton as={NavLink} to="/" end className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>

@@ -70,6 +70,14 @@
   color: var(--text-h);
 }
 
+.nav-logo-img {
+  height: 32px;
+  width: 32px;
+  border-radius: 6px;
+  object-fit: cover;
+  display: block;
+}
+
 .nav-logo-name {
   font-family: 'Anton', var(--sans);
   font-size: 24px;

@@ -1,0 +1,871 @@
+.intro-overlay {
+  --intro-bg: #0b0b0c;
+  --intro-gold: #e09a1e;
+  --intro-gold-bright: #f59e0b;
+  --intro-white: #f5f5f5;
+  --intro-glass-border: rgba(224, 154, 30, 0.2);
+  --intro-display-font: 'Anton', 'Impact', 'Arial Narrow', sans-serif;
+  --intro-mono-font: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --badge-size: clamp(114px, 16vw, 156px);
+
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(10px, 2vw, 24px);
+  background-color: var(--intro-bg);
+  overflow: hidden;
+  user-select: none;
+  box-sizing: border-box;
+  opacity: 1;
+  transition: opacity 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.intro-overlay *,
+.intro-overlay *::before,
+.intro-overlay *::after {
+  box-sizing: border-box;
+}
+
+.intro-overlay.is-exiting {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.intro-svg-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Faint ambient amber backlight behind the frosted glass */
+.intro-ambient-backlight {
+  position: absolute;
+  inset: -15%;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      circle at 50% 46%,
+      rgba(224, 154, 30, 0.24) 0%,
+      rgba(245, 158, 11, 0.09) 30%,
+      rgba(11, 11, 12, 0) 66%
+    );
+  opacity: 0;
+  transform: scale(0.84);
+  animation: intro-backlight-wake 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+/* ==========================================================================
+   Architectural Frosted Glass Container
+   ========================================================================== */
+.intro-glass-panel {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: clamp(12px, 1.8vw, 22px);
+  border: 1px solid var(--intro-glass-border);
+  background: linear-gradient(
+    145deg,
+    rgba(22, 22, 26, 0.62) 0%,
+    rgba(11, 11, 12, 0.78) 55%,
+    rgba(16, 14, 11, 0.72) 100%
+  );
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 0 85px rgba(224, 154, 30, 0.05),
+    0 30px 90px rgba(0, 0, 0, 0.85);
+  overflow: hidden;
+  perspective: 1150px;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.intro-overlay.is-exiting .intro-glass-panel {
+  transform: translate3d(0, -18px, 0) scale(1.035);
+}
+
+/* Subtle diagonal glass light sheen */
+.intro-glass-sheen {
+  position: absolute;
+  inset: -40%;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(
+    122deg,
+    transparent 34%,
+    rgba(255, 248, 232, 0.045) 45%,
+    rgba(224, 154, 30, 0.065) 50%,
+    rgba(255, 255, 255, 0.025) 54%,
+    transparent 65%
+  );
+  transform: translate3d(-8%, -4%, 0);
+  animation: intro-sheen-drift 5.2s ease-out forwards;
+  will-change: transform, opacity;
+}
+
+/* Faint film-grain noise texture */
+.intro-film-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+}
+
+/* ==========================================================================
+   Phase 2 — Realistic Tornado / Cyclonic Wind Vortex
+   ========================================================================== */
+.intro-vortex-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  overflow: hidden;
+  perspective: 900px;
+}
+
+/* Swirling atmospheric mist cone */
+.intro-vortex-mist {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: min(84vw, 820px);
+  height: min(84vw, 820px);
+  margin-left: calc(min(84vw, 820px) / -2);
+  margin-top: calc(min(84vw, 820px) / -2);
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    rgba(224, 154, 30, 0.14) 55deg,
+    transparent 125deg,
+    rgba(245, 245, 245, 0.08) 195deg,
+    transparent 265deg,
+    rgba(245, 158, 11, 0.12) 320deg,
+    transparent 360deg
+  );
+  filter: blur(26px);
+  opacity: 0;
+  transform: scale(1.25) rotate(0deg);
+  animation: intro-vortex-mist-spin 1.65s cubic-bezier(0.22, 1, 0.36, 1) 1.58s forwards;
+  will-change: transform, opacity;
+}
+
+/* Tilted 3D elliptical funnel air rings */
+.intro-vortex-ring {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  border-radius: 50%;
+  border-style: solid;
+  border-color: transparent;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.intro-vortex-ring--outer {
+  width: min(76vw, 680px);
+  height: min(76vw, 680px);
+  margin-left: calc(min(76vw, 680px) / -2);
+  margin-top: calc(min(76vw, 680px) / -2);
+  border-width: 1.5px;
+  border-top-color: rgba(245, 158, 11, 0.48);
+  border-right-color: rgba(245, 245, 245, 0.24);
+  animation: intro-vortex-ring-outer 1.48s cubic-bezier(0.25, 0.9, 0.35, 1) 1.62s forwards;
+}
+
+.intro-vortex-ring--inner {
+  width: min(46vw, 410px);
+  height: min(46vw, 410px);
+  margin-left: calc(min(46vw, 410px) / -2);
+  margin-top: calc(min(46vw, 410px) / -2);
+  border-width: 2px;
+  border-bottom-color: rgba(245, 245, 245, 0.46);
+  border-left-color: rgba(224, 154, 30, 0.52);
+  animation: intro-vortex-ring-inner 1.38s cubic-bezier(0.25, 0.9, 0.35, 1) 1.72s forwards;
+}
+
+/* Flowing helical SVG wind streams */
+.intro-tornado-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  animation: intro-tornado-svg-spin 1.65s ease-in-out 1.58s forwards;
+  will-change: transform, opacity;
+}
+
+.intro-tornado-stream {
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 420 1400;
+  stroke-dashoffset: 420;
+}
+
+.intro-tornado-stream--1 {
+  animation: intro-stream-flow 1.35s cubic-bezier(0.2, 0.85, 0.3, 1) 1.60s forwards;
+}
+
+.intro-tornado-stream--2 {
+  stroke-width: 1.8;
+  animation: intro-stream-flow 1.32s cubic-bezier(0.2, 0.85, 0.3, 1) 1.68s forwards;
+}
+
+.intro-tornado-stream--3 {
+  stroke-width: 2.6;
+  animation: intro-stream-flow 1.28s cubic-bezier(0.2, 0.85, 0.3, 1) 1.74s forwards;
+}
+
+.intro-tornado-stream--4 {
+  stroke-width: 1.6;
+  animation: intro-stream-flow 1.24s cubic-bezier(0.2, 0.85, 0.3, 1) 1.80s forwards;
+}
+
+.intro-tornado-stream--5 {
+  stroke-width: 2.1;
+  animation: intro-stream-flow 1.18s cubic-bezier(0.2, 0.85, 0.3, 1) 1.86s forwards;
+}
+
+/* Fine spiraling dust & gold ember specks */
+.intro-vortex-speck {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: rgba(245, 245, 245, 0.88);
+  opacity: 0;
+  animation: intro-speck-orbit var(--duration) cubic-bezier(0.22, 0.8, 0.32, 1) var(--delay) forwards;
+  will-change: transform, opacity;
+}
+
+.intro-vortex-speck.is-gold {
+  background: rgba(245, 158, 11, 0.92);
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.55);
+}
+
+/* ==========================================================================
+   Phase 1 & 2 — Camouflaged Swirling Paper Swarm (36 papers)
+   ========================================================================== */
+.intro-papers-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  perspective: 1050px;
+  overflow: hidden;
+}
+
+.intro-swirl-paper {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: var(--w);
+  height: var(--h);
+  margin-left: calc(var(--w) / -2);
+  margin-top: calc(var(--h) / -2);
+  opacity: 0;
+  animation: intro-swirl-paper-vortex 3.08s linear var(--delay) forwards;
+  will-change: transform, opacity;
+}
+
+.intro-swirl-paper--white {
+  color: #f5f5f5;
+}
+
+.intro-swirl-paper--ivory {
+  color: #ece9df;
+}
+
+.intro-swirl-paper--frosted {
+  color: rgba(245, 245, 245, 0.72);
+}
+
+.intro-swirl-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.36));
+}
+
+.intro-swirl-sheet {
+  width: 100%;
+  height: 100%;
+  border-radius: 2px 10px 2px 2px;
+  background: currentColor;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38);
+}
+
+/* ==========================================================================
+   Center Stage — MIRAGE Logo Lockup & Large Wordmark
+   ========================================================================== */
+.intro-center-stage {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  pointer-events: none;
+}
+
+.intro-badge-wrapper {
+  position: relative;
+  width: var(--badge-size);
+  height: var(--badge-size);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1100px;
+}
+
+/* Amber-gold rounded square container behind the 3 white pillars */
+.intro-badge-plate {
+  position: absolute;
+  inset: 0;
+  border-radius: clamp(18px, 2.8vw, 26px);
+  background: linear-gradient(145deg, #f59e0b 0%, #e09a1e 56%, #c8820d 100%);
+  border: 1px solid rgba(255, 237, 179, 0.48);
+  box-shadow:
+    0 22px 60px rgba(224, 154, 30, 0.42),
+    0 0 46px rgba(245, 158, 11, 0.32),
+    inset 0 1px 1px rgba(255, 255, 255, 0.42);
+  opacity: 0;
+  transform: scale(0.72);
+  animation: intro-badge-lock 0.44s cubic-bezier(0.2, 1.25, 0.38, 1) 2.78s forwards;
+  will-change: transform, opacity;
+}
+
+/* Shockwave pulse upon M lockup */
+.intro-shockwave {
+  position: absolute;
+  inset: -6px;
+  border-radius: clamp(22px, 3.2vw, 30px);
+  border: 1.5px solid rgba(245, 158, 11, 0.88);
+  box-shadow: 0 0 28px rgba(245, 158, 11, 0.48);
+  opacity: 0;
+  transform: scale(0.92);
+  animation: intro-shockwave-ring 0.88s cubic-bezier(0.16, 1, 0.3, 1) 2.94s forwards;
+  will-change: transform, opacity;
+}
+
+/* 3 Parallel Pillar Stage inside the badge */
+.intro-pillars-stage {
+  position: relative;
+  z-index: 2;
+  width: 70%;
+  height: 70%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8.5%;
+  align-items: center;
+  perspective: 1100px;
+}
+
+.intro-hero-pillar {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.34));
+  will-change: transform, opacity;
+}
+
+.intro-pillar-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.intro-hero-pillar--left {
+  animation: intro-hero-pillar-left 2.98s linear 0s forwards;
+}
+
+.intro-hero-pillar--center {
+  animation: intro-hero-pillar-center 2.98s linear 0.04s forwards;
+}
+
+.intro-hero-pillar--right {
+  animation: intro-hero-pillar-right 2.98s linear 0.08s forwards;
+}
+
+/* ==========================================================================
+   Phase 3 — Large High-Visibility "MIRAGE" Wordmark & Heat-Shimmer
+   ========================================================================== */
+.intro-wordmark-stage {
+  margin-top: clamp(24px, 4vh, 42px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.intro-wordmark-stack {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+}
+
+.intro-wordmark,
+.intro-wordmark-chroma {
+  grid-area: 1 / 1;
+  margin: 0;
+  font-family: var(--intro-display-font);
+  font-size: clamp(3.6rem, 11vw, 7.6rem);
+  font-weight: 400;
+  line-height: 0.96;
+  letter-spacing: 0.26em;
+  text-indent: 0.26em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.intro-wordmark {
+  position: relative;
+  color: #ffffff;
+  text-shadow:
+    0 0 38px rgba(245, 158, 11, 0.45),
+    0 0 14px rgba(255, 255, 255, 0.22),
+    0 12px 34px rgba(0, 0, 0, 0.9);
+  filter: url(#mirage-heat-shimmer);
+  opacity: 0;
+  transform: translate3d(0, 18px, 0) scale(0.95);
+  animation: intro-wordmark-emerge 1.15s cubic-bezier(0.22, 1, 0.36, 1) 2.95s forwards;
+  will-change: transform, opacity;
+}
+
+.intro-wordmark.is-settled {
+  filter: none;
+}
+
+.intro-wordmark-chroma {
+  pointer-events: none;
+  opacity: 0;
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+}
+
+.intro-wordmark-chroma--amber {
+  color: #f59e0b;
+  animation: intro-chroma-amber 1.25s cubic-bezier(0.22, 1, 0.36, 1) 2.95s forwards;
+}
+
+.intro-wordmark-chroma--cyan {
+  color: #22d3ee;
+  animation: intro-chroma-cyan 1.25s cubic-bezier(0.22, 1, 0.36, 1) 2.95s forwards;
+}
+
+.intro-tagline {
+  margin: 0;
+  font-family: var(--intro-mono-font);
+  font-size: clamp(10px, 1.3vw, 13px);
+  font-weight: 700;
+  letter-spacing: 0.36em;
+  text-indent: 0.36em;
+  color: rgba(245, 158, 11, 0.85);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9);
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+  animation: intro-tagline-emerge 0.7s cubic-bezier(0.22, 1, 0.36, 1) 3.48s forwards;
+  will-change: transform, opacity;
+}
+
+/* ==========================================================================
+   Keyframes
+   ========================================================================== */
+@keyframes intro-backlight-wake {
+  0% {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  40% {
+    opacity: 0.78;
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes intro-sheen-drift {
+  0% {
+    opacity: 0.35;
+    transform: translate3d(-10%, -6%, 0);
+  }
+  55% {
+    opacity: 0.85;
+    transform: translate3d(2%, 1%, 0);
+  }
+  100% {
+    opacity: 0.55;
+    transform: translate3d(6%, 3%, 0);
+  }
+}
+
+/* Tornado mist spin */
+@keyframes intro-vortex-mist-spin {
+  0% {
+    opacity: 0;
+    transform: scale(1.35) rotate(0deg);
+  }
+  28% {
+    opacity: 0.92;
+  }
+  72% {
+    opacity: 0.78;
+    transform: scale(0.82) rotate(320deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.45) rotate(520deg);
+  }
+}
+
+@keyframes intro-vortex-ring-outer {
+  0% {
+    opacity: 0;
+    transform: rotateX(70deg) rotateZ(0deg) scale(1.35);
+  }
+  25% {
+    opacity: 0.8;
+  }
+  75% {
+    opacity: 0.55;
+    transform: rotateX(68deg) rotateZ(420deg) scale(0.84);
+  }
+  100% {
+    opacity: 0;
+    transform: rotateX(72deg) rotateZ(660deg) scale(0.45);
+  }
+}
+
+@keyframes intro-vortex-ring-inner {
+  0% {
+    opacity: 0;
+    transform: rotateX(66deg) rotateZ(40deg) scale(1.3);
+  }
+  30% {
+    opacity: 0.9;
+  }
+  75% {
+    opacity: 0.65;
+    transform: rotateX(64deg) rotateZ(540deg) scale(0.75);
+  }
+  100% {
+    opacity: 0;
+    transform: rotateX(70deg) rotateZ(840deg) scale(0.35);
+  }
+}
+
+@keyframes intro-tornado-svg-spin {
+  0% {
+    opacity: 0;
+    transform: scale(1.18) rotate(-25deg);
+  }
+  22% {
+    opacity: 0.95;
+  }
+  78% {
+    opacity: 0.8;
+    transform: scale(0.9) rotate(45deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.68) rotate(95deg);
+  }
+}
+
+@keyframes intro-stream-flow {
+  0% {
+    stroke-dashoffset: 420;
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -1450;
+    opacity: 0;
+  }
+}
+
+@keyframes intro-speck-orbit {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--angle)) translateX(calc(var(--radius) * 1.45)) scale(0.7);
+  }
+  25% {
+    opacity: 0.9;
+  }
+  75% {
+    opacity: 0.75;
+    transform: rotate(calc(var(--angle) + 390deg)) translateX(calc(var(--radius) * 0.52)) scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(calc(var(--angle) + 640deg)) translateX(calc(var(--radius) * 1.8)) scale(0.4);
+  }
+}
+
+/* 36 Camouflaged Papers: Phase 1 drift (0%..55%) -> Tornado Spiral & Ejection (55%..100%) */
+@keyframes intro-swirl-paper-vortex {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--sx), var(--sy), 0) rotateX(var(--rx0)) rotateY(var(--ry0)) rotateZ(var(--rz0));
+  }
+  10% {
+    opacity: var(--depth-opacity);
+  }
+  55% {
+    opacity: var(--depth-opacity);
+    transform: translate3d(var(--dx), var(--dy), 0) rotateX(var(--rx1)) rotateY(var(--ry1)) rotateZ(var(--rz1));
+  }
+  72% {
+    opacity: var(--depth-opacity);
+    transform: translate3d(var(--vx1), var(--vy1), 40px) rotateX(48deg) rotateY(145deg) rotateZ(calc(var(--spin) * 0.45)) skewY(-8deg) scale(0.95);
+  }
+  87% {
+    opacity: 0.82;
+    transform: translate3d(var(--vx2), var(--vy2), 60px) rotateX(-38deg) rotateY(280deg) rotateZ(calc(var(--spin) * 0.85)) skewY(9deg) scale(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--ex), var(--ey), 0) rotateX(18deg) rotateY(390deg) rotateZ(var(--spin)) scaleX(1.5) scaleY(0.75);
+  }
+}
+
+/* Hero Pillar 1 (Left): Camouflaged in drift & tornado orbit, snaps cleanly into badge slot */
+@keyframes intro-hero-pillar-left {
+  0% {
+    opacity: 0;
+    transform: translate3d(-34vw, -36vh, 60px) rotateX(44deg) rotateY(-36deg) rotateZ(-28deg) scale(0.92);
+  }
+  10% {
+    opacity: 0.92;
+  }
+  56% {
+    opacity: 0.92;
+    transform: translate3d(-26vw, -12vh, 30px) rotateX(18deg) rotateY(28deg) rotateZ(-14deg) scale(0.95);
+  }
+  73% {
+    opacity: 0.95;
+    transform: translate3d(18vw, 12vh, 55px) rotateX(-36deg) rotateY(160deg) rotateZ(145deg) skewY(-8deg) scale(1.05);
+  }
+  88% {
+    opacity: 1;
+    transform: translate3d(-12vw, -8vh, 24px) rotateX(24deg) rotateY(320deg) rotateZ(310deg) skewY(6deg) scale(1.08);
+  }
+  95% {
+    opacity: 1;
+    transform: translate3d(4px, -2px, 0) rotateX(4deg) rotateY(356deg) rotateZ(358deg) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotateX(0deg) rotateY(360deg) rotateZ(360deg) skewY(0deg) scale(1);
+  }
+}
+
+/* Hero Pillar 2 (Center): Camouflaged in drift & tornado orbit, snaps into middle slot */
+@keyframes intro-hero-pillar-center {
+  0% {
+    opacity: 0;
+    transform: translate3d(30vw, -34vh, 80px) rotateX(-40deg) rotateY(48deg) rotateZ(22deg) scale(0.9);
+  }
+  10% {
+    opacity: 0.92;
+  }
+  56% {
+    opacity: 0.92;
+    transform: translate3d(22vw, -10vh, 45px) rotateX(-16deg) rotateY(-24deg) rotateZ(12deg) scale(0.96);
+  }
+  73% {
+    opacity: 0.95;
+    transform: translate3d(-22vw, 10vh, 60px) rotateX(40deg) rotateY(185deg) rotateZ(165deg) skewY(-7deg) scale(1.04);
+  }
+  88% {
+    opacity: 1;
+    transform: translate3d(10vw, -11vh, 22px) rotateX(-18deg) rotateY(332deg) rotateZ(325deg) skewY(6deg) scale(1.07);
+  }
+  95% {
+    opacity: 1;
+    transform: translate3d(-3px, 2px, 0) rotateX(-3deg) rotateY(356deg) rotateZ(358deg) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotateX(0deg) rotateY(360deg) rotateZ(360deg) skewY(0deg) scale(1);
+  }
+}
+
+/* Hero Pillar 3 (Right): Camouflaged in drift & tornado orbit, snaps into right slot */
+@keyframes intro-hero-pillar-right {
+  0% {
+    opacity: 0;
+    transform: translate3d(-14vw, 32vh, 70px) rotateX(34deg) rotateY(-52deg) rotateZ(32deg) scale(0.94);
+  }
+  10% {
+    opacity: 0.92;
+  }
+  56% {
+    opacity: 0.92;
+    transform: translate3d(-8vw, 24vh, 36px) rotateX(22deg) rotateY(32deg) rotateZ(18deg) scale(0.96);
+  }
+  73% {
+    opacity: 0.95;
+    transform: translate3d(20vw, -14vh, 52px) rotateX(-32deg) rotateY(155deg) rotateZ(175deg) skewY(-6deg) scale(1.05);
+  }
+  88% {
+    opacity: 1;
+    transform: translate3d(-8vw, 9vh, 20px) rotateX(16deg) rotateY(328deg) rotateZ(332deg) skewY(5deg) scale(1.06);
+  }
+  95% {
+    opacity: 1;
+    transform: translate3d(3px, -1px, 0) rotateX(3deg) rotateY(357deg) rotateZ(358deg) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotateX(0deg) rotateY(360deg) rotateZ(360deg) skewY(0deg) scale(1);
+  }
+}
+
+@keyframes intro-badge-lock {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  68% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes intro-shockwave-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.25);
+  }
+}
+
+@keyframes intro-wordmark-emerge {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.95);
+  }
+  35% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes intro-chroma-amber {
+  0% {
+    opacity: 0;
+    transform: translate3d(-10px, -2.5px, 0);
+  }
+  25% {
+    opacity: 0.72;
+    transform: translate3d(-8px, -2px, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes intro-chroma-cyan {
+  0% {
+    opacity: 0;
+    transform: translate3d(10px, 2.5px, 0);
+  }
+  25% {
+    opacity: 0.68;
+    transform: translate3d(8px, 2px, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes intro-tagline-emerge {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  100% {
+    opacity: 0.85;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* ==========================================================================
+   Responsive Adjustments
+   ========================================================================== */
+@media (max-width: 640px) {
+  .intro-overlay {
+    --badge-size: clamp(96px, 26vw, 128px);
+    padding: 10px;
+  }
+
+  .intro-wordmark,
+  .intro-wordmark-chroma {
+    font-size: clamp(2.8rem, 13.5vw, 4.4rem);
+    letter-spacing: 0.2em;
+    text-indent: 0.2em;
+  }
+
+  .intro-tagline {
+    font-size: 9px;
+    letter-spacing: 0.24em;
+    text-indent: 0.24em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-vortex-layer,
+  .intro-papers-layer,
+  .intro-shockwave,
+  .intro-wordmark-chroma {
+    display: none;
+  }
+
+  .intro-hero-pillar,
+  .intro-badge-plate,
+  .intro-wordmark,
+  .intro-tagline,
+  .intro-ambient-backlight {
+    animation: none;
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
