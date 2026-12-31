@@ -6,6 +6,42 @@ import { GoogleButton } from '../components/GoogleButton';
 import { useAuth } from '../context/useAuth';
 import './AuthPage.css';
 
+// Stands in for real sign-in until the app has its own email account.
+function DemoLogin({ signIn }) {
+  const [name, setName] = useState('');
+  const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const submit = async (event) => {
+    event.preventDefault();
+    setError('');
+    setIsSubmitting(true);
+    try {
+      await signIn('demo', { name });
+    } catch (err) {
+      setError(err.message);
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <main className="auth-page">
+      <h1>Log in</h1>
+      <p>Demo mode: type any email or name. There is no password, so do not put real information here.</p>
+      <form className="auth-card" onSubmit={submit}>
+        <label>
+          Email or name
+          <input name="name" required maxLength={200} autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        {error && <p className="auth-error" role="alert">{error}</p>}
+        <BubbleButton type="submit" className="page-btn primary" disabled={isSubmitting}>
+          {isSubmitting ? 'Please wait...' : 'Continue'}
+        </BubbleButton>
+      </form>
+    </main>
+  );
+}
+
 export default function AuthPage() {
   const { user, signIn } = useAuth();
   const location = useLocation();
@@ -18,12 +54,14 @@ export default function AuthPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    api('/meta').then(setMeta).catch(() => {});
+    api('/meta').then(setMeta).catch((err) => setError(err.message));
   }, []);
 
   if (user) return <Navigate to={location.state?.from || '/review'} replace />;
+  if (!meta) return <main className="auth-page"><p role="status">{error || 'Loading...'}</p></main>;
+  if (meta.demo_login) return <DemoLogin signIn={signIn} />;
 
-  const emailSignup = meta?.email_signup ?? false;
+  const emailSignup = meta?.email_signup;
   const googleClientId = meta?.google_client_id;
   const isRegister = mode === 'register' && emailSignup;
   // Sign-up is two steps: account details, then the code sent to that email.

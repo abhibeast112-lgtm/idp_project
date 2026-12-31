@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints, computed_field, field_validator
 
@@ -36,6 +36,10 @@ class LoginIn(BaseModel):
 
 class GoogleIn(BaseModel):
     credential: str = Field(max_length=5000)
+
+
+class DemoIn(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
 class UserOut(BaseModel):
@@ -95,6 +99,7 @@ class MetaOut(BaseModel):
     max_image_bytes: int
     google_client_id: str | None
     email_signup: bool
+    demo_login: bool
 
 
 class TaskAdOut(BaseModel):
@@ -156,6 +161,24 @@ class TagSummary(BaseModel):
     reasons: list[str]
 
 
+class CritiqueOut(BaseModel):
+    source: Literal["gemini", "template"]
+    ai_generated: bool
+    model: str | None
+    created_at: UtcDatetime | None
+    strengths: list[str]
+    weaknesses: list[str]
+    suggestions: list[str]
+    perceived_audience: str
+    evidence_note: str
+
+
+class PreviousOut(BaseModel):
+    id: int
+    title: str
+    score: ScoreOut | None
+
+
 class ReportOut(BaseModel):
     ad: AdOut
     score: ScoreOut | None
@@ -164,6 +187,8 @@ class ReportOut(BaseModel):
     best: TagSummary | None
     worst: TagSummary | None
     demographics: dict[str, int] | None
+    previous: PreviousOut | None = None
+    critique: CritiqueOut | None = None
 
 
 class RunOut(BaseModel):
@@ -179,3 +204,53 @@ class ReviewerOut(BaseModel):
     id: int
     handle: str
     gold_fails: int
+
+
+class FlagIn(BaseModel):
+    ad_id: int
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=500)]
+
+
+class FlagOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    target_type: str
+    target_id: int
+    reporter_id: int
+    reason: str
+    status: str
+    created_at: UtcDatetime
+
+
+class DecisionIn(BaseModel):
+    approve: bool
+
+
+class PendingAdOut(AdOut):
+    owner_id: int
+    moderation_score: float | None
+
+
+class AdminReviewOut(BaseModel):
+    task_id: int
+    reviewer: str
+    polarity: str
+    reason: str
+    valid: bool
+    invalid_reason: str | None
+
+
+class MetricsOut(BaseModel):
+    """Simulated users and reviews are left out of every number except synthetic_tasks."""
+
+    users: int
+    ads_by_status: dict[str, int]
+    unchecked_live_ads: int
+    valid_tasks: int
+    invalid_tasks: dict[str, int]
+    active_reviewers: int
+    median_task_seconds: float | None
+    synthetic_tasks: int
+    open_flags: int
+    ledger_mismatches: int

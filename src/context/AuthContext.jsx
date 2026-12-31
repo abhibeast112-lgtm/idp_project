@@ -22,7 +22,7 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener(LOGOUT_EVENT, logout);
   }, [logout]);
 
-  // mode is "login", "register" or "google"
+  // mode is "demo", "login", "register" or "google"
   const signIn = useCallback(async (mode, fields) => {
     const result = await api(`/auth/${mode}`, { method: 'POST', json: fields });
     setToken(result.access_token);

@@ -4,6 +4,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app import mailer
+from app.config import get_settings
 from app.db import Base, get_session, make_engine
 from app.main import app
 
@@ -14,6 +15,16 @@ def outbox(monkeypatch):
     sent = {}
     monkeypatch.setattr(mailer, "send_code", sent.__setitem__)
     return sent
+
+
+@pytest.fixture(autouse=True)
+def settings(monkeypatch):
+    """Keeps a developer's .env, and any real API key in it, out of the tests."""
+    current = get_settings()
+    for name, value in {"gemini_api_key": None, "critique_model": None, "google_client_id": None,
+                        "email_backend": "console", "environment": "development", "demo_login": True}.items():
+        monkeypatch.setattr(current, name, value)
+    return current
 
 
 @pytest.fixture

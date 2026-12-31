@@ -122,9 +122,9 @@ export default function UploadPage() {
 
     try {
       setIsSubmitting(true);
-      await api('/ads', { method: 'POST', form });
+      const ad = await api('/ads', { method: 'POST', form });
       setBalance(user.token_balance - meta.post_ad_cost);
-      setLastUploaded({ title: finalTitle });
+      setLastUploaded({ title: finalTitle, status: ad.status });
       setSelectedFile(null);
       setTitle('');
       setCopyText('');
@@ -152,7 +152,11 @@ export default function UploadPage() {
         <div className="upload-success-banner" role="status">
           <div className="upload-success-text">
             <strong>&ldquo;{lastUploaded.title}&rdquo; uploaded!</strong>
-            <span>It is now live and will appear in review sets.</span>
+            <span>
+              {lastUploaded.status === 'live'
+                ? 'It is now live and will appear in review sets.'
+                : 'It is waiting for a teammate to check it before it goes live.'}
+            </span>
           </div>
           <div className="upload-success-actions">
             <button

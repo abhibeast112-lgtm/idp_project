@@ -87,5 +87,8 @@ def test_production_needs_a_way_to_sign_up():
     secret = "s" * 40
     with pytest.raises(ValueError):
         Settings(_env_file=None, environment="production", jwt_secret=secret)
-    settings = Settings(_env_file=None, environment="production", jwt_secret=secret, google_client_id=CLIENT_ID)
+    with pytest.raises(ValueError):  # demo login may not go online
+        Settings(_env_file=None, environment="production", jwt_secret=secret, google_client_id=CLIENT_ID)
+    settings = Settings(_env_file=None, environment="production", jwt_secret=secret, google_client_id=CLIENT_ID,
+                        demo_login=False)
     assert not settings.email_signup

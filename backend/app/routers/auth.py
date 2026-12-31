@@ -11,7 +11,7 @@ from app.config import get_settings
 from app.db import get_session
 from app.errors import ApiError
 from app.models import EmailCode, LedgerEntry, User
-from app.schemas import AuthOut, GoogleIn, LedgerOut, LoginIn, RegisterIn, SendCodeIn, UserOut
+from app.schemas import AuthOut, DemoIn, GoogleIn, LedgerOut, LoginIn, RegisterIn, SendCodeIn, UserOut
 from app.security import create_token, current_user, hash_password, verify_password
 
 router = APIRouter()
@@ -48,6 +48,23 @@ def free_handle(session: Session, email: str) -> str:
     while session.scalar(select(User.id).where(func.lower(User.handle) == handle.lower())):
         handle = f"{base}_{secrets.randbelow(10000):04d}"
     return handle
+
+
+@router.post("/auth/demo", response_model=AuthOut)
+def demo(body: DemoIn, session: Session = Depends(get_session)):
+    """No password: whatever is typed picks an account, creating it the first time."""
+    if not get_settings().demo_login:
+        raise ApiError(403, "DEMO_OFF", "Demo login is turned off.")
+    name = body.name.lower()
+    email = name if "@" in name else f"{re.sub(r'[^a-z0-9_.-]', '', name) or 'demo'}@demo.local"
+    user = session.scalar(select(User).where(User.email == email))
+    if user is None and "@" not in name:
+        user = session.scalar(select(User).where(func.lower(User.handle) == name))
+    if user is None:
+        user = create_account(session, email=email[:254], handle=free_handle(session, email))
+        session.commit()
+        session.refresh(user)
+    return AuthOut(access_token=create_token(user), user=user)
 
 
 @router.post("/auth/google", response_model=AuthOut)

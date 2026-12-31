@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./advit.db"
     jwt_secret: str = DEV_SECRET
 
+    # Lets anyone in with any email or name, no password. Local use only.
+    demo_login: bool = True
+
     # "Continue with Google". The client ID is public, not a secret.
     google_client_id: str | None = None
 
@@ -68,12 +71,19 @@ class Settings(BaseSettings):
     max_image_side: int = 1600
 
     gemini_api_key: str | None = None
-    critique_model: str | None = None
+    critique_model: str | None = None  # blank means gemini_default_model
+    gemini_default_model: str = "gemini-3.8-flash"
+    gemini_timeout_seconds: int = 30
+    critique_cooldown_seconds: int = 60
+    critique_daily_cap: int = 100
+    moderation_threshold: float = 0.5  # at or above this, an admin decides
 
     @model_validator(mode="after")
     def check_secret(self):
         if self.environment == "production" and self.jwt_secret == DEV_SECRET:
             raise ValueError("JWT_SECRET must be set in production")
+        if self.environment == "production" and self.demo_login:
+            raise ValueError("DEMO_LOGIN must be false in production: it lets anyone use any account")
         if self.environment == "production" and not (self.google_client_id or self.email_signup):
             raise ValueError("Set GOOGLE_CLIENT_ID, or nobody can sign up")
         if self.email_backend == "brevo" and not (self.brevo_api_key and self.email_from):

@@ -1,15 +1,15 @@
 import secrets
 
-from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Response, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session, undefer
 
-from app import images, ledger, moderation, reports, task_sets
+from app import critique, gemini, images, ledger, moderation, reports, task_sets
 from app.config import get_settings
 from app.db import get_session
 from app.errors import ApiError
 from app.models import Ad, AdImage, User
-from app.schemas import AdOut, MetaOut, ReportOut
+from app.schemas import AdOut, CritiqueOut, MetaOut, PreviousOut, ReportOut
 from app.security import current_user
 
 router = APIRouter()
@@ -30,30 +30,42 @@ def meta():
     return MetaOut.model_validate(get_settings(), from_attributes=True)
 
 
-@router.post("/ads", response_model=AdOut, status_code=201)
-def upload_ad(
-    image: UploadFile = File(),
-    title: str = Form(min_length=1, max_length=100),
-    category: str = Form(),
-    copy_text: str = Form("", max_length=1000),
-    declared_audience: str = Form("", max_length=200),
-    user: User = Depends(current_user),
-    session: Session = Depends(get_session),
-):
+class Upload:
+    """The form fields shared by a new ad and a revised one."""
+
+    def __init__(
+        self,
+        image: UploadFile = File(),
+        title: str = Form(min_length=1, max_length=100),
+        category: str = Form(),
+        copy_text: str = Form("", max_length=1000),
+        declared_audience: str = Form("", max_length=200),
+    ):
+        self.image, self.title, self.category = image, title.strip(), category
+        self.copy_text, self.declared_audience = copy_text.strip(), declared_audience.strip()
+
+
+def publish(
+    session: Session, user: User, upload: Upload, background: BackgroundTasks, parent_ad_id: int | None = None
+) -> Ad:
     settings = get_settings()
-    if category not in settings.categories:
+    if upload.category not in settings.categories:
         raise ApiError(422, "VALIDATION_ERROR", "Unknown category.")
-    if not title.strip():
+    if not upload.title:
         raise ApiError(422, "VALIDATION_ERROR", "Title is required.")
-    data, content_type = images.process(image.file.read(settings.max_image_bytes + 1))
-    status, score = moderation.review_image(data)
+    data, content_type = images.process(upload.image.file.read(settings.max_image_bytes + 1))
+    # Checked before the image is sent anywhere, so a broke account cannot use up the AI quota.
+    if user.token_balance < settings.post_ad_cost:
+        raise ApiError(402, "INSUFFICIENT_TOKENS", "You do not have enough tokens.")
+    status, score = moderation.review_image(data, content_type, upload.copy_text)
 
     ad = Ad(
         owner_id=user.id,
-        title=title.strip(),
-        category=category,
-        copy_text=copy_text.strip(),
-        declared_audience=declared_audience.strip(),
+        parent_ad_id=parent_ad_id,
+        title=upload.title,
+        category=upload.category,
+        copy_text=upload.copy_text,
+        declared_audience=upload.declared_audience,
         image_key=secrets.token_urlsafe(24),
         status=status,
         moderation_score=score,
@@ -64,7 +76,33 @@ def upload_ad(
     session.add(AdImage(ad_id=ad.id, content_type=content_type, data=data))
     ledger.apply(session, user, -settings.post_ad_cost, "post_ad", "ad", ad.id)
     session.commit()
+    if ad.status == "live" and gemini.enabled():
+        background.add_task(critique.generate_in_new_session, session.get_bind(), ad.id)
     return ad
+
+
+@router.post("/ads", response_model=AdOut, status_code=201)
+def upload_ad(
+    background: BackgroundTasks,
+    upload: Upload = Depends(),
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+):
+    return publish(session, user, upload, background)
+
+
+@router.post("/ads/{ad_id}/revise", response_model=AdOut, status_code=201)
+def revise_ad(
+    ad_id: int,
+    background: BackgroundTasks,
+    upload: Upload = Depends(),
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+):
+    parent = owned_ad(session, ad_id, user)
+    if parent.owner_id != user.id:
+        raise NOT_FOUND
+    return publish(session, user, upload, background, parent.id)
 
 
 @router.get("/me/ads", response_model=list[AdOut])
@@ -84,7 +122,21 @@ def get_ad(ad_id: int, user: User = Depends(current_user), session: Session = De
 
 @router.get("/ads/{ad_id}/report", response_model=ReportOut)
 def report(ad_id: int, user: User = Depends(current_user), session: Session = Depends(get_session)):
-    return reports.build(session, owned_ad(session, ad_id, user))
+    ad = owned_ad(session, ad_id, user)
+    result = reports.build(session, ad)
+    result.critique = critique.current(session, ad, result)
+    parent = ad.parent_ad_id and session.get(Ad, ad.parent_ad_id)
+    if parent:
+        result.previous = PreviousOut(id=parent.id, title=parent.title, score=reports.latest_score(session, parent))
+    return result
+
+
+@router.post("/ads/{ad_id}/critique", response_model=CritiqueOut)
+def refresh_critique(ad_id: int, user: User = Depends(current_user), session: Session = Depends(get_session)):
+    ad = owned_ad(session, ad_id, user)
+    if ad.status != "live":
+        raise ApiError(409, "NOT_LIVE", "The critique is available once the ad is live.")
+    return critique.generate(session, ad)
 
 
 @router.delete("/ads/{ad_id}", status_code=204)

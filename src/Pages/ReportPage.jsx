@@ -66,6 +66,45 @@ function Feedback({ title, summary, empty }) {
   );
 }
 
+function Critique({ adId, initial, isLive }) {
+  const [critique, setCritique] = useState(initial);
+  const [error, setError] = useState('');
+  const [isBusy, setIsBusy] = useState(false);
+
+  const refresh = async () => {
+    setError('');
+    setIsBusy(true);
+    try {
+      setCritique(await api(`/ads/${adId}/critique`, { method: 'POST' }));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const lists = [['Strengths', critique.strengths], ['Weaknesses', critique.weaknesses], ['Suggestions', critique.suggestions]];
+  return (
+    <section className="report-card">
+      <h2>{critique.ai_generated ? 'AI critique' : 'Automatic tips (not AI)'}</h2>
+      {lists.filter(([, items]) => items.length > 0).map(([title, items]) => (
+        <div key={title}>
+          <h3>{title}</h3>
+          <ul>{items.map((item, index) => <li key={index}>{item}</li>)}</ul>
+        </div>
+      ))}
+      {critique.perceived_audience && <p>Seems aimed at: {critique.perceived_audience}</p>}
+      <p className="report-note">{critique.evidence_note}</p>
+      {error && <p role="alert">{error}</p>}
+      {isLive && (
+        <button type="button" className="card-action-btn" onClick={refresh} disabled={isBusy}>
+          {isBusy ? 'Working...' : 'Update'}
+        </button>
+      )}
+    </section>
+  );
+}
+
 export default function ReportPage() {
   const { adId } = useParams();
   const [state, setState] = useState({ id: null, report: null, error: '' });
@@ -113,8 +152,16 @@ export default function ReportPage() {
         <section className="report-card">
           <h2>Ranking score</h2>
           <Score score={report.score} />
+          {report.previous?.score && (
+            <p>
+              The earlier version, <Link to={`/ads/${report.previous.id}`}>{report.previous.title}</Link>, scored{' '}
+              {report.previous.score.score}.
+            </p>
+          )}
         </section>
       </div>
+
+      <Critique key={ad.id} adId={ad.id} initial={report.critique} isLive={ad.status === 'live'} />
 
       {!unlocked ? (
         <section className="report-card report-locked">

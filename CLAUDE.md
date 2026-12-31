@@ -20,6 +20,7 @@ Spec: `idp_context.md`. Current state and agreed changes to the spec: `STATUS.md
 - Uploads go live after an automatic check; only flagged ones wait for a teammate.
 - Demographic tags: age bands (13-17, 18-24, 25-34, 35-49, 50+) plus interest groups.
 - All review tags are required. Sign-up: details first, then a one-time code emailed to that address (Brevo in production, printed in the terminal locally). This replaced the shared invite code (31 December 2026).
+- For now login is demo mode (31 December 2026): any email or name, no password. Auth work resumes once the app's email account exists. Production refuses to start with demo login on.
 - "Continue with Google" is the main way to sign up (31 December 2026). Email-code sign-up is off in production until the app has its own email account.
 - Navbar: text logo, token count, log out.
 - Team ads are loaded with `scripts/import_ads.py`, free of token cost.
