@@ -29,12 +29,29 @@ export function AuthProvider({ children }) {
     setUser(result.user);
   }, []);
 
+  const [dailyState, setDailyState] = useState({ userId: null, data: null });
+  const userId = user?.id ?? null;
+
+  const refreshDaily = useCallback(() => {
+    if (userId === null) return Promise.resolve();
+    return api('/daily')
+      .then((data) => setDailyState({ userId, data }))
+      // If the status cannot be read, leave the app open; the server still enforces the lock.
+      .catch(() => setDailyState({ userId, data: { locked: false, streak: 0 } }));
+  }, [userId]);
+
+  useEffect(() => {
+    refreshDaily();
+  }, [refreshDaily]);
+
+  const daily = dailyState.userId === userId ? dailyState.data : null;
+
   const setBalance = useCallback((balance) => {
     setUser((current) => current && { ...current, token_balance: balance });
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, signIn, logout, setBalance }}>
+    <AuthContext.Provider value={{ user, isLoading, signIn, logout, setBalance, daily, refreshDaily }}>
       {children}
     </AuthContext.Provider>
   );

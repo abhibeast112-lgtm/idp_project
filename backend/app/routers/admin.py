@@ -5,7 +5,6 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import ledger, ranking, reliability
-from app.config import get_settings
 from app.db import get_session
 from app.errors import ApiError
 from app.models import Ad, AdAnnotation, Flag, LedgerEntry, Task, User, now
@@ -118,9 +117,10 @@ def invalidate_task(task_id: int, session: Session = Depends(get_session)):
     if not task.is_valid:
         raise ApiError(409, "ALREADY_INVALID", "This review does not count already.")
     task.is_valid, task.invalid_reason = False, "REMOVED_BY_ADMIN"
-    if ledger_entry(session, "task_reward", "task", task.id):
+    reward = ledger_entry(session, "task_reward", "task", task.id)
+    if reward:
         ledger.apply(
-            session, session.get(User, task.reviewer_id), -get_settings().review_clawback,
+            session, session.get(User, task.reviewer_id), -reward.delta,
             "review_clawback", "task", task.id, allow_negative=True)
     session.commit()
 

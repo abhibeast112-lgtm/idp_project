@@ -7,6 +7,7 @@ import HistoryPage from './Pages/HistoryPage'
 import SettingsPage from './Pages/SettingsPage'
 import AuthPage from './Pages/AuthPage'
 import RequireAuth from './components/RequireAuth'
+import RequireDaily from './components/RequireDaily'
 import ReportPage from './Pages/ReportPage'
 import './App.css'
 
@@ -15,13 +16,13 @@ function App() {
       <div className="App">
         <Navbar />
         <Routes>
-          <Route path="/" element={<LandingPage />} />
+          <Route path="/" element={<RequireDaily><LandingPage /></RequireDaily>} />
           <Route path="/review" element={<RequireAuth><ReviewPage /></RequireAuth>} />
-          <Route path="/ads/:adId" element={<RequireAuth><ReportPage /></RequireAuth>} />
+          <Route path="/ads/:adId" element={<RequireAuth><RequireDaily><ReportPage /></RequireDaily></RequireAuth>} />
           <Route path="/login" element={<AuthPage />} />
-          <Route path="/upload" element={<RequireAuth><UploadPage /></RequireAuth>} />
-          <Route path="/history" element={<RequireAuth><HistoryPage /></RequireAuth>} />
-          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/upload" element={<RequireAuth><RequireDaily><UploadPage /></RequireDaily></RequireAuth>} />
+          <Route path="/history" element={<RequireAuth><RequireDaily><HistoryPage /></RequireDaily></RequireAuth>} />
+          <Route path="/settings" element={<RequireDaily><SettingsPage /></RequireDaily>} />
         </Routes>
       </div>
   )

@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session, undefer
 
 from app import critique, gemini, images, ledger, moderation, reports, task_sets
 from app.config import get_settings
+from app.daily import require_daily
 from app.db import get_session
 from app.errors import ApiError
 from app.models import Ad, AdImage, User
@@ -85,7 +86,7 @@ def publish(
 def upload_ad(
     background: BackgroundTasks,
     upload: Upload = Depends(),
-    user: User = Depends(current_user),
+    user: User = Depends(require_daily),
     session: Session = Depends(get_session),
 ):
     return publish(session, user, upload, background)
@@ -96,7 +97,7 @@ def revise_ad(
     ad_id: int,
     background: BackgroundTasks,
     upload: Upload = Depends(),
-    user: User = Depends(current_user),
+    user: User = Depends(require_daily),
     session: Session = Depends(get_session),
 ):
     parent = owned_ad(session, ad_id, user)
@@ -106,7 +107,7 @@ def revise_ad(
 
 
 @router.get("/me/ads", response_model=list[AdOut])
-def my_ads(user: User = Depends(current_user), session: Session = Depends(get_session)):
+def my_ads(user: User = Depends(require_daily), session: Session = Depends(get_session)):
     query = select(Ad).where(Ad.owner_id == user.id, Ad.status != "removed").order_by(Ad.id.desc())
     counts = task_sets.comparison_counts(session)
     ads = [AdOut.model_validate(ad) for ad in session.scalars(query)]
@@ -121,7 +122,7 @@ def get_ad(ad_id: int, user: User = Depends(current_user), session: Session = De
 
 
 @router.get("/ads/{ad_id}/report", response_model=ReportOut)
-def report(ad_id: int, user: User = Depends(current_user), session: Session = Depends(get_session)):
+def report(ad_id: int, user: User = Depends(require_daily), session: Session = Depends(get_session)):
     ad = owned_ad(session, ad_id, user)
     result = reports.build(session, ad)
     result.critique = critique.current(session, ad, result)
@@ -132,7 +133,7 @@ def report(ad_id: int, user: User = Depends(current_user), session: Session = De
 
 
 @router.post("/ads/{ad_id}/critique", response_model=CritiqueOut)
-def refresh_critique(ad_id: int, user: User = Depends(current_user), session: Session = Depends(get_session)):
+def refresh_critique(ad_id: int, user: User = Depends(require_daily), session: Session = Depends(get_session)):
     ad = owned_ad(session, ad_id, user)
     if ad.status != "live":
         raise ApiError(409, "NOT_LIVE", "The critique is available once the ad is live.")

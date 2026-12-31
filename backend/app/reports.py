@@ -64,7 +64,11 @@ def build(session: Session, ad: Ad) -> ReportOut:
         if not paused[note.reviewer_id] and (ad.is_synthetic or not task.is_synthetic):
             rows.append((note, task))
 
-    reviewers = len({note.reviewer_id for note, _ in rows})
+    # Only written lines count towards unlocking: tap-only rounds leave nothing to read.
+    reviewers = len({
+        note.reviewer_id for note, task in rows
+        if (task.best_reason if note.polarity == "best" else task.worst_reason)
+    })
     visible = rows if reviewers >= needed else []
     demographics = Counter(tag for note, _ in visible for tag in note.perceived_demographic)
     summary = AdOut.model_validate(ad)

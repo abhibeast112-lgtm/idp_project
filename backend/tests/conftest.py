@@ -22,7 +22,10 @@ def settings(monkeypatch):
     """Keeps a developer's .env, and any real API key in it, out of the tests."""
     current = get_settings()
     for name, value in {"gemini_api_key": None, "critique_model": None, "google_client_id": None,
-                        "email_backend": "console", "environment": "development", "demo_login": True}.items():
+                        "email_backend": "console", "environment": "development", "demo_login": True,
+                        # Most tests use one plain 5-ad round; test_daily.py covers the real daily.
+                        "round_sizes": [5], "round_rewards": {5: 1}, "round_min_seconds": {5: 8},
+                        "reason_round_sizes": [5], "daily_required": False}.items():
         monkeypatch.setattr(current, name, value)
     return current
 

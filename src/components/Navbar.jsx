@@ -4,7 +4,7 @@ import { BubbleButton } from '../BubbleButton';
 import './Navbar.css';
 
 export default function Navbar() { //In react we use HTML under a function. Export default makes this function available to other files.
-    const { user, logout } = useAuth();
+    const { user, logout, daily } = useAuth();
     return ( //return all the below structure on the page.
         <header className="nav-container"> {/*className are used so I can edit and css them up */}
             <Link to="/" className="nav-logo">
@@ -31,6 +31,7 @@ export default function Navbar() { //In react we use HTML under a function. Expo
             {user ? (
                 <div className="nav-credits">
                     <span className="credits-text">{user.handle}</span>
+                    {daily?.streak > 0 && <span className="credits-text" title="Days in a row">🔥 {daily.streak}</span>}
                     <span className="credits-value">{user.token_balance} {user.token_balance === 1 ? 'token' : 'tokens'}</span>
                     <button type="button" className="nav-auth-btn" onClick={logout}>Log out</button>
                 </div>

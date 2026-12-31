@@ -31,6 +31,13 @@ Spec: `idp_context.md`. Current state and agreed changes to the spec: `STATUS.md
 - After the report page and deployment: replace the rule-of-thumb reviewer weight with a Chen et al. 2013 (Crowd-BT, doi:10.1145/2433396.2433420) style joint model.
 - 1-2 January: experiment with labelled simulated spammers comparing no defence, the current rule and Crowd-BT.
 
+### Daily and feed (31 December 2026; these override earlier review decisions)
+- AI and ML come later: finish the whole website without them first.
+- Daily: a 2-ad, then 3-ad, then 5-ad round. Only the 2-ad round asks for a written line per pick; no rubric tags. Each round earns 1 token (3 for the daily), at most 10 earned a day. Streak counts days. Resets at midnight India time.
+- The app stays closed until the daily is done, unless there are not enough ads. Extra rounds are unlimited.
+- Home page photos are stock pictures, not ads. Demo ads are drawn mock ads for made-up brands.
+- Next, not built yet: a feed like Instagram plus LinkedIn. New posts enter review sets first and reach the feed after 10 comparisons. Posts show handle, up and down votes, comments up to 300 characters with no nesting; a simple profile page with posts and stats; fake accounts marked Demo. No following yet. Votes never change the ranking score.
+
 ## Commands
 Frontend (repo root): `npm run dev`, `npm run lint`, `npm run build`
 

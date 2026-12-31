@@ -74,3 +74,4 @@ Checked on this machine with Node 22.22.1.
 ## To do
 - Create an official Google account for AdVit. Use it to send sign-up codes to everyone, replacing the "console" email backend online (asked for by Aradhya, 31 December 2026; not started). Gmail's SMTP ports are blocked on Render's free plan, so sending needs an HTTPS route (Apps Script relay or Brevo).
 - Google sign-in client ID: create it under that official account, not a personal one, and add the deployed address to its authorised origins.
+- Profile editing, LinkedIn style: profile status and similar details (asked for by Aradhya, 31 December 2026; later, not now).

@@ -5,12 +5,12 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import ledger, ranking, reliability, task_sets
+from app import daily, ledger, ranking, reliability, task_sets
 from app.config import get_settings
 from app.db import get_session
 from app.errors import ApiError
 from app.models import Ad, AdAnnotation, LedgerEntry, Task, TaskItem, User, now
-from app.schemas import SubmitIn, SubmitOut, TaskAdOut, TaskOut
+from app.schemas import DailyOut, SubmitIn, SubmitOut, TaskAdOut, TaskOut
 from app.security import current_user
 
 router = APIRouter()
@@ -39,7 +39,11 @@ def present(session: Session, task: Task) -> TaskOut:
         )
         for position, ad in task_ads(session, task.id)
     ]
-    return TaskOut(task_id=task.id, items=items)
+    settings = get_settings()
+    size = len(items)
+    return TaskOut(
+        task_id=task.id, items=items, size=size,
+        needs_reasons=size in settings.reason_round_sizes, reward=settings.round_rewards[size])
 
 
 def open_task(session: Session, user: User) -> Task | None:
@@ -47,18 +51,25 @@ def open_task(session: Session, user: User) -> Task | None:
     return session.scalar(query)
 
 
+@router.get("/daily", response_model=DailyOut)
+def daily_status(user: User = Depends(current_user), session: Session = Depends(get_session)):
+    return daily.status(session, user)
+
+
 @router.get("/tasks/next", response_model=TaskOut)
 def next_task(user: User = Depends(current_user), session: Session = Depends(get_session)):
+    size = daily.next_size(daily.status(session, user)["rounds_today"])
     task = open_task(session, user)
     if task:
         # Handing back the same set stops reviewers re-rolling until they like it.
-        if all(ad.status == "live" for _, ad in task_ads(session, task.id)):
+        current = task_ads(session, task.id)
+        if len(current) == size and all(ad.status == "live" for _, ad in current):
             return present(session, task)
         session.execute(delete(TaskItem).where(TaskItem.task_id == task.id))
         session.delete(task)
         session.flush()
 
-    ads, has_gold = task_sets.choose(session, user)
+    ads, has_gold = task_sets.choose(session, user, size)
     task = Task(reviewer_id=user.id, has_gold=has_gold, is_synthetic=user.is_synthetic)
     session.add(task)
     try:
@@ -72,7 +83,7 @@ def next_task(user: User = Depends(current_user), session: Session = Depends(get
 
 
 def invalid_reason(session: Session, task: Task, user: User, ads: list[Ad], duration_ms: int) -> str | None:
-    if duration_ms < get_settings().min_task_seconds * 1000:
+    if duration_ms < get_settings().round_min_seconds[len(ads)] * 1000:
         return "TOO_FAST"
     if any(ad.owner_id == user.id for ad in ads):
         return "OWN_AD"
@@ -81,12 +92,11 @@ def invalid_reason(session: Session, task: Task, user: User, ads: list[Ad], dura
     return None
 
 
-def rewards_today(session: Session, user: User) -> int:
-    start = now().replace(hour=0, minute=0, second=0, microsecond=0)  # UTC day
-    query = select(func.count()).where(
+def earned_today(session: Session, user: User) -> int:
+    query = select(func.coalesce(func.sum(LedgerEntry.delta), 0)).where(
         LedgerEntry.user_id == user.id,
         LedgerEntry.reason == "task_reward",
-        LedgerEntry.created_at >= start,
+        LedgerEntry.created_at >= daily.day_start(),
     )
     return session.scalar(query)
 
@@ -111,10 +121,11 @@ def submit_task(
         raise ApiError(422, "VALIDATION_ERROR", "Best and worst must be different ads.")
     if not {body.best_ad_id, body.worst_ad_id} <= ids:
         raise ApiError(422, "VALIDATION_ERROR", "Pick ads from this set.")
-    if min(len(body.best_reason), len(body.worst_reason)) < settings.min_reason_length:
+    needs_reasons = len(ads) in settings.reason_round_sizes
+    if needs_reasons and min(len(body.best_reason), len(body.worst_reason)) < settings.min_reason_length:
         raise ApiError(422, "VALIDATION_ERROR", f"Each reason needs at least {settings.min_reason_length} characters.")
     for tags in (body.best_tags, body.worst_tags):
-        if not set(tags.perceived_demographic) <= set(settings.demographics):
+        if tags and not set(tags.perceived_demographic) <= set(settings.demographics):
             raise ApiError(422, "VALIDATION_ERROR", "Unknown demographic option.")
 
     submitted = now()
@@ -146,14 +157,16 @@ def submit_task(
         ("worst", body.worst_ad_id, body.worst_tags),
     ):
         session.add(
-            AdAnnotation(task_id=task.id, ad_id=ad_id, reviewer_id=user.id, polarity=polarity, **tags.model_dump())
+            AdAnnotation(task_id=task.id, ad_id=ad_id, reviewer_id=user.id, polarity=polarity, **(tags.model_dump() if tags else {}))
         )
 
     earned = 0
     session.flush()
     paused = reliability.is_paused(session, user)
-    if reason is None and not paused and rewards_today(session, user) < settings.daily_reward_cap:
-        earned = settings.task_reward
+    if reason is None and not paused:
+        room = settings.daily_token_cap - earned_today(session, user)
+        earned = max(0, min(settings.round_rewards[len(ads)], room))
+    if earned:
         ledger.apply(session, user, earned, "task_reward", "task", task.id)
     session.commit()
     session.refresh(user)

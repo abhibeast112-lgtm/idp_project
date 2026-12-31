@@ -93,9 +93,8 @@ class MetaOut(BaseModel):
     demographics: list[str]
     signup_tokens: int
     post_ad_cost: int
-    task_reward: int
+    round_rewards: dict[int, int]
     min_reason_length: int
-    min_task_seconds: int
     max_image_bytes: int
     google_client_id: str | None
     email_signup: bool
@@ -114,6 +113,19 @@ class TaskAdOut(BaseModel):
 class TaskOut(BaseModel):
     task_id: int
     items: list[TaskAdOut]
+    size: int
+    needs_reasons: bool
+    reward: int
+
+
+class DailyOut(BaseModel):
+    done: bool
+    blocked: bool
+    locked: bool
+    rounds_today: int
+    round_sizes: list[int]
+    next_size: int
+    streak: int
 
 
 class Tags(BaseModel):
@@ -130,10 +142,10 @@ Reason = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)
 class SubmitIn(BaseModel):
     best_ad_id: int
     worst_ad_id: int
-    best_reason: Reason
-    worst_reason: Reason
-    best_tags: Tags
-    worst_tags: Tags
+    best_reason: Reason = ""
+    worst_reason: Reason = ""
+    best_tags: Tags | None = None
+    worst_tags: Tags | None = None
 
 
 class SubmitOut(BaseModel):

@@ -135,7 +135,7 @@ def test_fixable_mistakes_leave_task_open(client, session):
 
 
 def test_daily_cap(client, session, monkeypatch):
-    monkeypatch.setattr(get_settings(), "daily_reward_cap", 0)
+    monkeypatch.setattr(get_settings(), "daily_token_cap", 0)
     seed_ads(client)
     headers = signup(client, "reviewer")
     task = client.get("/api/tasks/next", headers=headers).json()
@@ -169,7 +169,7 @@ def test_same_category_when_enough_else_mixed(session):
     reviewer = make_pool(session, ["Tech"] * 6 + ["SaaS"] * 2)
     served = set()
     for seed in range(40):
-        ads, _ = task_sets.choose(session, reviewer, random.Random(seed))
+        ads, _ = task_sets.choose(session, reviewer, 5, random.Random(seed))
         categories = {ad.category for ad in ads}
         assert categories == {"Tech"} or "SaaS" in categories
         served |= categories
@@ -179,14 +179,14 @@ def test_same_category_when_enough_else_mixed(session):
 def test_gold_ad_only_when_selected(session, monkeypatch):
     reviewer = make_pool(session, ["Tech"] * 5, gold=1)
     monkeypatch.setattr(get_settings(), "gold_rate", 1.0)
-    ads, has_gold = task_sets.choose(session, reviewer)
+    ads, has_gold = task_sets.choose(session, reviewer, 5)
     assert has_gold and len(ads) == 5 and sum(ad.is_gold_bad for ad in ads) == 1
     monkeypatch.setattr(get_settings(), "gold_rate", 0.0)
-    ads, has_gold = task_sets.choose(session, reviewer)
+    ads, has_gold = task_sets.choose(session, reviewer, 5)
     assert not has_gold and not any(ad.is_gold_bad for ad in ads)
 
 
 def test_too_few_ads(session):
     reviewer = make_pool(session, ["Tech"] * 4)
     with pytest.raises(ApiError):
-        task_sets.choose(session, reviewer)
+        task_sets.choose(session, reviewer, 5)

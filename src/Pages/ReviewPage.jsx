@@ -1,60 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { BubbleButton } from '../BubbleButton';
 import { api } from '../api';
 import { useAuth } from '../context/useAuth';
 import './ReviewPage.css';
 
-const SCALES = [
-  { key: 'eyecatching', label: 'Eye-catching', options: [[1, 'Low'], [2, 'Medium'], [3, 'High']] },
-  { key: 'memorability', label: 'Memorable', options: [[1, 'Low'], [2, 'Medium'], [3, 'High']] },
-  {
-    key: 'offensibility',
-    label: 'Offensiveness',
-    options: [[-2, 'Very tasteful'], [-1, 'Tasteful'], [0, 'Neutral'], [1, 'Slightly'], [2, 'Very']],
-  },
-  { key: 'brand_inclusion', label: 'Brand presence', options: [[0, 'None'], [1, 'Weak'], [2, 'Clear'], [3, 'Strong']] },
-];
-
-const PICKS = [
-  { pick: 'best', title: 'Why is your best ad the best?' },
-  { pick: 'worst', title: 'Why is your worst ad the worst?' },
-];
-
-const emptyAnswer = { adId: null, reason: '', tags: { perceived_demographic: [] } };
-
-function TagFields({ pick, tags, demographics, onChange }) {
-  const toggle = (value) => {
-    const current = tags.perceived_demographic;
-    const next = current.includes(value) ? current.filter((v) => v !== value) : [...current, value];
-    onChange({ ...tags, perceived_demographic: next });
-  };
-
-  return (
-    <>
-      {SCALES.map((scale) => (
-        <fieldset key={scale.key} className="tag-group">
-          <legend>{scale.label}</legend>
-          {scale.options.map(([value, label]) => (
-            <label key={value} className={`tag-pill${tags[scale.key] === value ? ' active' : ''}`}>
-              <input type="radio" name={`${pick}-${scale.key}`} checked={tags[scale.key] === value}
-                onChange={() => onChange({ ...tags, [scale.key]: value })} />
-              {label}
-            </label>
-          ))}
-        </fieldset>
-      ))}
-      <fieldset className="tag-group">
-        <legend>Who is it aimed at? (one or more)</legend>
-        {demographics.map((value) => (
-          <label key={value} className={`tag-pill${tags.perceived_demographic.includes(value) ? ' active' : ''}`}>
-            <input type="checkbox" checked={tags.perceived_demographic.includes(value)} onChange={() => toggle(value)} />
-            {value}
-          </label>
-        ))}
-      </fieldset>
-    </>
-  );
-}
+const emptyAnswer = { adId: null, reason: '' };
 
 function TaskForm({ task, meta, onSubmitted }) {
   const [answers, setAnswers] = useState({ best: emptyAnswer, worst: emptyAnswer });
@@ -65,21 +16,23 @@ function TaskForm({ task, meta, onSubmitted }) {
   const update = (pick, changes) =>
     setAnswers((current) => ({ ...current, [pick]: { ...current[pick], ...changes } }));
 
-  // Choosing an ad as best clears it from worst, and the other way round.
+  const isPair = task.size === 2;
+
+  // Choosing an ad as best clears it from worst. With two ads, the other one is the worst.
   const choose = (pick, adId) => {
     const other = pick === 'best' ? 'worst' : 'best';
+    const rest = task.items.find((item) => item.ad_id !== adId).ad_id;
     setAnswers((current) => ({
       ...current,
       [pick]: { ...current[pick], adId },
-      [other]: current[other].adId === adId ? { ...current[other], adId: null } : current[other],
+      [other]: isPair
+        ? { ...current[other], adId: rest }
+        : current[other].adId === adId ? { ...current[other], adId: null } : current[other],
     }));
   };
 
-  const isComplete = ({ adId, reason, tags }) =>
-    adId !== null &&
-    reason.trim().length >= meta.min_reason_length &&
-    SCALES.every((scale) => tags[scale.key] !== undefined) &&
-    tags.perceived_demographic.length > 0;
+  const isComplete = ({ adId, reason }) =>
+    adId !== null && (!task.needs_reasons || reason.trim().length >= meta.min_reason_length);
   const ready = isComplete(answers.best) && isComplete(answers.worst);
 
   const submit = async (event) => {
@@ -94,8 +47,6 @@ function TaskForm({ task, meta, onSubmitted }) {
           worst_ad_id: answers.worst.adId,
           best_reason: answers.best.reason,
           worst_reason: answers.worst.reason,
-          best_tags: answers.best.tags,
-          worst_tags: answers.worst.tags,
         },
       });
       onSubmitted(result);
@@ -107,7 +58,7 @@ function TaskForm({ task, meta, onSubmitted }) {
 
   return (
     <form onSubmit={submit}>
-      <ol className="review-grid">
+      <ol className={`review-grid${isPair ? ' pair' : ''}`}>
         {task.items.map((item, index) => (
           <li key={item.ad_id}
             className={`review-card${answers.best.adId === item.ad_id ? ' is-best' : ''}${answers.worst.adId === item.ad_id ? ' is-worst' : ''}`}>
@@ -121,10 +72,10 @@ function TaskForm({ task, meta, onSubmitted }) {
               {item.declared_audience && <p className="review-audience">For: {item.declared_audience}</p>}
             </div>
             <div className="review-pick-row">
-              {['best', 'worst'].map((pick) => (
+              {(isPair ? ['best'] : ['best', 'worst']).map((pick) => (
                 <button key={pick} type="button" className={`pick-btn ${pick}`}
                   aria-pressed={answers[pick].adId === item.ad_id} onClick={() => choose(pick, item.ad_id)}>
-                  {pick === 'best' ? 'Best' : 'Worst'}
+                  {isPair ? 'This one is better' : pick === 'best' ? 'Best' : 'Worst'}
                 </button>
               ))}
             </div>
@@ -132,25 +83,30 @@ function TaskForm({ task, meta, onSubmitted }) {
         ))}
       </ol>
 
-      <div className="review-answers">
-        {PICKS.map(({ pick, title }) => {
-          const number = task.items.findIndex((item) => item.ad_id === answers[pick].adId) + 1;
-          return (
-            <section key={pick} className="review-answer-card">
-              <h2>{title}</h2>
-              <p className="review-picked">{number ? `Ad ${number} selected` : `Pick your ${pick} ad above`}</p>
-              <textarea rows={3} maxLength={500} aria-label={title} value={answers[pick].reason}
-                placeholder={`At least ${meta.min_reason_length} characters`}
-                onChange={(e) => update(pick, { reason: e.target.value })} />
-              <TagFields pick={pick} tags={answers[pick].tags} demographics={meta.demographics}
-                onChange={(tags) => update(pick, { tags })} />
-            </section>
-          );
-        })}
-      </div>
+      {task.needs_reasons && (
+        <div className="review-answers">
+          {['best', 'worst'].map((pick) => {
+            const number = task.items.findIndex((item) => item.ad_id === answers[pick].adId) + 1;
+            const title = pick === 'best' ? 'Why is the better one better?' : 'What is weaker about the other?';
+            return (
+              <section key={pick} className="review-answer-card">
+                <h2>{title}</h2>
+                <p className="review-picked">{number ? `Ad ${number}` : 'Pick the better ad above'}</p>
+                <textarea rows={3} maxLength={500} aria-label={title} value={answers[pick].reason}
+                  placeholder={`At least ${meta.min_reason_length} characters`}
+                  onChange={(e) => update(pick, { reason: e.target.value })} />
+              </section>
+            );
+          })}
+        </div>
+      )}
 
       {error && <p className="review-error" role="alert">{error}</p>}
-      {!ready && <p className="review-hint">Pick a best and a worst ad, then give each a reason and fill every tag.</p>}
+      {!ready && (
+        <p className="review-hint">
+          {isPair ? 'Pick the better ad, then write a line about each.' : 'Pick a best and a worst ad.'}
+        </p>
+      )}
       <BubbleButton type="submit" className="page-btn primary" disabled={!ready || isSubmitting}>
         {isSubmitting ? 'Submitting...' : 'Submit Review'}
       </BubbleButton>
@@ -165,13 +121,13 @@ function TaskForm({ task, meta, onSubmitted }) {
 }
 
 const INVALID_MESSAGES = {
-  TOO_FAST: 'That was too quick to count, so no token was earned. Take a little longer on the next set.',
+  TOO_FAST: 'That was too quick to count. Take a little longer on the next set.',
   OWN_AD: 'The set contained your own ad, so it did not count.',
   DUPLICATE_SET: 'You have already reviewed this set, so it did not count.',
 };
 
 export default function ReviewPage() {
-  const { setBalance } = useAuth();
+  const { setBalance, daily, refreshDaily } = useAuth();
   const [meta, setMeta] = useState(null);
   const [task, setTask] = useState(null);
   const [error, setError] = useState(null);
@@ -201,23 +157,32 @@ export default function ReviewPage() {
 
   const handleSubmitted = (submitted) => {
     setBalance(submitted.token_balance);
+    refreshDaily();
     setResult(submitted);
     window.scrollTo({ top: 0 });
   };
 
+  const total = daily?.round_sizes?.length ?? 3;
+  const done = daily?.done;
+
   let content;
   if (result) {
+    const tokens = result.tokens_earned;
     content = (
       <div className="review-empty" role="status">
-        <h2>{result.valid ? 'Review submitted' : 'Review not counted'}</h2>
+        <h2>{!result.valid ? 'Round not counted' : done ? 'Daily done!' : 'Round complete'}</h2>
         <p>
           {!result.valid
             ? INVALID_MESSAGES[result.invalid_reason]
-            : result.tokens_earned
-              ? `You earned ${result.tokens_earned} token. Balance: ${result.token_balance}.`
+            : tokens
+              ? `You earned ${tokens} ${tokens === 1 ? 'token' : 'tokens'}.`
               : "You have reached today's earning limit. Your review still counts."}
+          {result.valid && done && ` Streak: ${daily.streak} ${daily.streak === 1 ? 'day' : 'days'}. The app is open.`}
         </p>
-        <BubbleButton type="button" className="page-btn primary" onClick={nextSet}>Next set</BubbleButton>
+        <BubbleButton type="button" className="page-btn primary" onClick={nextSet}>
+          {done ? 'Do another round' : 'Next round'}
+        </BubbleButton>
+        {done && <Link to="/upload" className="review-skip">Or go post an ad</Link>}
       </div>
     );
   } else if (error) {
@@ -234,11 +199,17 @@ export default function ReviewPage() {
     content = <TaskForm key={task.task_id} task={task} meta={meta} onSubmitted={handleSubmitted} />;
   }
 
+  const round = daily && !done ? daily.rounds_today + 1 : null;
   return (
     <main className="review-page">
       <div className="review-header">
-        <h1>Review Advertisements</h1>
-        <p>Compare these five ads. Pick the best one and the worst one to earn a token.</p>
+        <h1>{done ? 'Extra rounds' : 'Daily review'}</h1>
+        <p>
+          {done
+            ? 'Your daily is done. Keep going for as long as you like.'
+            : `${round ? `Round ${Math.min(round, total)} of ${total}. ` : ''}Finish all ${total} to open the rest of the app.`}
+          {task && !result && !error && ` This round: ${task.size} ads, ${task.reward} ${task.reward === 1 ? 'token' : 'tokens'}.`}
+        </p>
       </div>
       {content}
     </main>

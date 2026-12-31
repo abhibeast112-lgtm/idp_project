@@ -37,14 +37,18 @@ class Settings(BaseSettings):
     # Token economy (spec section 4)
     signup_tokens: int = 10
     post_ad_cost: int = 3
-    task_reward: int = 1
-    review_clawback: int = 1
-    daily_reward_cap: int = 10
+    daily_token_cap: int = 10  # most tokens a user can earn by reviewing in one day
+
+    # The daily: one round of each size, in this order. Extra rounds repeat the cycle.
+    round_sizes: list[int] = [2, 3, 5]
+    round_rewards: dict[int, int] = {2: 1, 3: 1, 5: 1}
+    round_min_seconds: dict[int, int] = {2: 8, 3: 4, 5: 6}
+    reason_round_sizes: list[int] = [2]  # rounds that need a written line per pick
+    daily_required: bool = True  # the rest of the app stays closed until the daily is done
+    daily_timezone: str = "Asia/Kolkata"
 
     # Task validity and set construction (spec sections 4 and 5)
-    min_task_seconds: int = 8
     min_reason_length: int = 10
-    task_size: int = 5
     recent_tasks_excluded: int = 3
 
     gold_rate: float = 0.2  # share of tasks that include a broken check ad

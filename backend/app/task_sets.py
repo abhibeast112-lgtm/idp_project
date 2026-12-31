@@ -34,7 +34,7 @@ def comparison_counts(session: Session) -> dict[int, int]:
     return dict(session.execute(query).all())
 
 
-def choose(session: Session, user: User, rng: random.Random | None = None) -> tuple[list[Ad], bool]:
+def choose(session: Session, user: User, size: int, rng: random.Random | None = None) -> tuple[list[Ad], bool]:
     """Return (ads in display order, whether a gold ad is included)."""
     rng = rng or random.Random()
     settings = get_settings()
@@ -46,7 +46,7 @@ def choose(session: Session, user: User, rng: random.Random | None = None) -> tu
     gold = [ad for ad in eligible if ad.is_gold_bad]
 
     use_gold = bool(gold) and rng.random() < settings.gold_rate
-    needed = settings.task_size - use_gold
+    needed = size - use_gold
     if len(pool) < needed:
         raise ApiError(409, "NOT_ENOUGH_ADS", "There are not enough new ads to review yet. Try again later.")
 
